@@ -1,3 +1,6 @@
+import axios from 'axios';
+import { ApiErrorData } from '../types/auth';
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[A-Za-z])(?=.*\d).+$/;
 
@@ -23,6 +26,13 @@ export function validateEmail(email: string): string | null {
   return null;
 }
 
+export function validateLoginPassword(password: string): string | null {
+  if (!password) {
+    return 'Password is required';
+  }
+  return null;
+}
+
 export function validateRegisterPassword(password: string): string | null {
   if (password.length < 8) {
     return 'Password must be at least 8 characters long';
@@ -40,15 +50,11 @@ export function extractApiErrorMessage(
   err: unknown,
   fallback = 'Something went wrong. Please try again.',
 ): string {
-  if (
-    typeof err === 'object' &&
-    err !== null &&
-    'response' in err &&
-    typeof (err as { response?: unknown }).response === 'object'
-  ) {
-    const response = (err as { response?: { data?: { message?: unknown } } })
-      .response;
-    const message = response?.data?.message;
+  if (axios.isAxiosError<ApiErrorData>(err)) {
+    if (!err.response) {
+      return 'Unable to reach the server. Please check if the backend is running.';
+    }
+    const message = err.response.data?.message;
     if (Array.isArray(message) && message.length > 0) {
       return String(message[0]);
     }
@@ -57,4 +63,16 @@ export function extractApiErrorMessage(
     }
   }
   return fallback;
+}
+
+export function formatMemberDate(isoDate: string): string {
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return 'Recently joined';
+  }
+  return parsed.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }

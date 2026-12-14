@@ -18,3 +18,12 @@ export interface LoginInput {
   email: string;
   password: string;
 }
+
+export interface AuthResponse {
+  user: User;
+}
+
+export interface ApiErrorData {
+  message?: string | string[];
+  statusCode?: number;
+}
