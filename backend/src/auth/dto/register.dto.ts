@@ -6,17 +6,16 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { normalizeEmailValue, trimValue } from './transforms';
 
 export class RegisterDto {
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(trimValue)
   @IsString({ message: 'Name must be a string' })
   @MinLength(2, { message: 'Name must be at least 2 characters long' })
   @MaxLength(60, { message: 'Name cannot exceed 60 characters' })
   name: string;
 
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value,
-  )
+  @Transform(normalizeEmailValue)
   @IsEmail({}, { message: 'Please enter a valid email address' })
   email: string;
 
