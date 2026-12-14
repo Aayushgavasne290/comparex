@@ -4,10 +4,11 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from 'react';
 import api from '../api/axios';
-import { LoginInput, RegisterInput, User } from '../types/auth';
+import { AuthResponse, LoginInput, RegisterInput, User } from '../types/auth';
 
 interface AuthContextValue {
   user: User | null;
@@ -23,7 +24,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Restore session on initial app load by querying GET /auth/me.
   useEffect(() => {
     let isMounted = true;
 
@@ -52,13 +52,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (data: LoginInput): Promise<User> => {
-    const response = await api.post<{ user: User }>('/auth/login', data);
+    const response = await api.post<AuthResponse>('/auth/login', data);
     setUser(response.data.user);
     return response.data.user;
   }, []);
 
   const register = useCallback(async (data: RegisterInput): Promise<User> => {
-    const response = await api.post<{ user: User }>('/auth/register', data);
+    const response = await api.post<AuthResponse>('/auth/register', data);
     setUser(response.data.user);
     return response.data.user;
   }, []);
@@ -68,11 +68,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({ user, loading, login, register, logout }),
+    [user, loading, login, register, logout],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {
