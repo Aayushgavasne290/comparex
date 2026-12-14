@@ -2,9 +2,13 @@ import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { User, UserRole } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
+import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
 
 jest.mock('bcrypt', () => ({
   hash: jest.fn(),
@@ -168,6 +172,62 @@ describe('AuthService', () => {
 
       expect(bcrypt.compare).not.toHaveBeenCalled();
       expect(jwtService.signAsync).not.toHaveBeenCalled();
+    });
+
+    it('should include ADMIN role in JWT payload when an admin logs in', async () => {
+      const adminUser = createMockUser({
+        id: 'admin-uuid-1',
+        email: 'admin@comparex.com',
+        role: UserRole.ADMIN,
+      });
+      usersService.findByEmail.mockResolvedValue(adminUser);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      jwtService.signAsync.mockResolvedValue('admin-jwt-token');
+
+      const result = await authService.login({
+        email: 'admin@comparex.com',
+        password: 'AdminPassword1',
+      });
+
+      expect(jwtService.signAsync).toHaveBeenCalledWith({
+        sub: 'admin-uuid-1',
+        role: UserRole.ADMIN,
+      });
+      expect(result.user.role).toBe(UserRole.ADMIN);
+    });
+  });
+
+  describe('Auth DTO transforms and validation', () => {
+    it('should trim name and lowercase email on RegisterDto', async () => {
+      const dto = plainToInstance(RegisterDto, {
+        name: '  Priya Nair  ',
+        email: '  Priya@CompareX.COM  ',
+        password: 'Password1',
+      });
+      const errors = await validate(dto);
+
+      expect(errors).toHaveLength(0);
+      expect(dto.name).toBe('Priya Nair');
+      expect(dto.email).toBe('priya@comparex.com');
+    });
+
+    it('should reject weak passwords and invalid emails on RegisterDto and LoginDto', async () => {
+      const badRegister = plainToInstance(RegisterDto, {
+        name: 'A',
+        email: 'not-an-email',
+        password: 'onlyletters',
+      });
+      const badLogin = plainToInstance(LoginDto, {
+        email: '  Admin@CompareX.com ',
+        password: '',
+      });
+
+      const registerErrors = await validate(badRegister);
+      const loginErrors = await validate(badLogin);
+
+      expect(registerErrors.length).toBeGreaterThanOrEqual(3);
+      expect(badLogin.email).toBe('admin@comparex.com');
+      expect(loginErrors.length).toBeGreaterThanOrEqual(1);
     });
   });
 });
