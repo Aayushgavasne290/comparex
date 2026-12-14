@@ -1,6 +1,9 @@
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '../components/AuthLayout';
+import { Alert } from '../components/ui/Alert';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
 import { useAuth } from '../context/AuthContext';
 import {
   extractApiErrorMessage,
@@ -22,6 +25,7 @@ export function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -71,110 +75,78 @@ export function RegisterPage() {
       subtitle="Start comparing banking offers in minutes"
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        {serverError && (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-          >
-            {serverError}
-          </div>
-        )}
+        {serverError && <Alert variant="error">{serverError}</Alert>}
 
-        <div>
-          <label
-            htmlFor="register-name"
-            className="block text-sm font-medium text-slate-700"
-          >
-            Full name
-          </label>
-          <input
-            id="register-name"
-            type="text"
-            autoComplete="name"
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (fieldErrors.name) {
-                setFieldErrors((prev) => ({ ...prev, name: undefined }));
-              }
-            }}
-            placeholder="Aarav Sharma"
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-          />
-          {fieldErrors.name && (
-            <p className="mt-1 text-xs font-medium text-red-600">
-              {fieldErrors.name}
-            </p>
-          )}
-        </div>
+        <Input
+          id="register-name"
+          label="Full name"
+          type="text"
+          autoComplete="name"
+          maxLength={60}
+          value={name}
+          error={fieldErrors.name}
+          placeholder="Aarav Sharma"
+          onChange={(e) => {
+            setName(e.target.value);
+            if (fieldErrors.name) {
+              setFieldErrors((prev) => ({ ...prev, name: undefined }));
+            }
+          }}
+        />
 
-        <div>
-          <label
-            htmlFor="register-email"
-            className="block text-sm font-medium text-slate-700"
-          >
-            Email address
-          </label>
-          <input
-            id="register-email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (fieldErrors.email) {
-                setFieldErrors((prev) => ({ ...prev, email: undefined }));
-              }
-            }}
-            placeholder="you@example.com"
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-          />
-          {fieldErrors.email && (
-            <p className="mt-1 text-xs font-medium text-red-600">
-              {fieldErrors.email}
-            </p>
-          )}
-        </div>
+        <Input
+          id="register-email"
+          label="Email address"
+          type="email"
+          autoComplete="email"
+          value={email}
+          error={fieldErrors.email}
+          placeholder="you@example.com"
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (fieldErrors.email) {
+              setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            }
+          }}
+        />
 
-        <div>
-          <label
-            htmlFor="register-password"
-            className="block text-sm font-medium text-slate-700"
-          >
-            Password
-          </label>
-          <input
-            id="register-password"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              if (fieldErrors.password) {
-                setFieldErrors((prev) => ({ ...prev, password: undefined }));
-              }
-            }}
-            placeholder="8–64 chars, letters & numbers"
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-          />
-          {fieldErrors.password ? (
-            <p className="mt-1 text-xs font-medium text-red-600">
-              {fieldErrors.password}
-            </p>
-          ) : (
-            <p className="mt-1 text-xs text-slate-500">
-              Use 8–64 characters with at least one letter and one number.
-            </p>
-          )}
-        </div>
+        <Input
+          id="register-password"
+          label="Password"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="new-password"
+          maxLength={64}
+          value={password}
+          error={fieldErrors.password}
+          hint="Use 8–64 characters with at least one letter and one number."
+          placeholder="8–64 chars, letters & numbers"
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (fieldErrors.password) {
+              setFieldErrors((prev) => ({ ...prev, password: undefined }));
+            }
+          }}
+          rightElement={
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              className="rounded px-2 py-1 text-xs font-medium text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          }
+        />
 
-        <button
+        <Button
           type="submit"
-          disabled={isSubmitting}
-          className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-emerald-400"
+          fullWidth
+          loading={isSubmitting}
+          loadingText="Creating account..."
         >
-          {isSubmitting ? 'Logging in...' : 'Create account'}
-        </button>
+          Create account
+        </Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-600">

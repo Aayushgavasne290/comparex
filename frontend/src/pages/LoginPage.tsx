@@ -1,8 +1,15 @@
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '../components/AuthLayout';
+import { Alert } from '../components/ui/Alert';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
 import { useAuth } from '../context/AuthContext';
-import { extractApiErrorMessage, validateEmail } from '../utils/validation';
+import {
+  extractApiErrorMessage,
+  validateEmail,
+  validateLoginPassword,
+} from '../utils/validation';
 
 interface FieldErrors {
   email?: string;
@@ -15,6 +22,7 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -29,12 +37,10 @@ export function LoginPage() {
 
     const nextErrors: FieldErrors = {};
     const emailError = validateEmail(email);
-    if (emailError) {
-      nextErrors.email = emailError;
-    }
-    if (!password) {
-      nextErrors.password = 'Password is required';
-    }
+    const passwordError = validateLoginPassword(password);
+
+    if (emailError) nextErrors.email = emailError;
+    if (passwordError) nextErrors.password = passwordError;
 
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
@@ -63,78 +69,59 @@ export function LoginPage() {
       subtitle="Sign in to access your CompareX account"
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        {serverError && (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-          >
-            {serverError}
-          </div>
-        )}
+        {serverError && <Alert variant="error">{serverError}</Alert>}
 
-        <div>
-          <label
-            htmlFor="login-email"
-            className="block text-sm font-medium text-slate-700"
-          >
-            Email address
-          </label>
-          <input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (fieldErrors.email) {
-                setFieldErrors((prev) => ({ ...prev, email: undefined }));
-              }
-            }}
-            placeholder="you@example.com"
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-          />
-          {fieldErrors.email && (
-            <p className="mt-1 text-xs font-medium text-red-600">
-              {fieldErrors.email}
-            </p>
-          )}
-        </div>
+        <Input
+          id="login-email"
+          label="Email address"
+          type="email"
+          autoComplete="email"
+          value={email}
+          error={fieldErrors.email}
+          placeholder="you@example.com"
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (fieldErrors.email) {
+              setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            }
+          }}
+        />
 
-        <div>
-          <label
-            htmlFor="login-password"
-            className="block text-sm font-medium text-slate-700"
-          >
-            Password
-          </label>
-          <input
-            id="login-password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              if (fieldErrors.password) {
-                setFieldErrors((prev) => ({ ...prev, password: undefined }));
-              }
-            }}
-            placeholder="Enter your password"
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-          />
-          {fieldErrors.password && (
-            <p className="mt-1 text-xs font-medium text-red-600">
-              {fieldErrors.password}
-            </p>
-          )}
-        </div>
+        <Input
+          id="login-password"
+          label="Password"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="current-password"
+          value={password}
+          error={fieldErrors.password}
+          placeholder="Enter your password"
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (fieldErrors.password) {
+              setFieldErrors((prev) => ({ ...prev, password: undefined }));
+            }
+          }}
+          rightElement={
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              className="rounded px-2 py-1 text-xs font-medium text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          }
+        />
 
-        <button
+        <Button
           type="submit"
-          disabled={isSubmitting}
-          className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-emerald-400"
+          fullWidth
+          loading={isSubmitting}
+          loadingText="Logging in..."
         >
-          {isSubmitting ? 'Logging in...' : 'Log in'}
-        </button>
+          Log in
+        </Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-600">
