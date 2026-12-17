@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { Alert } from '../components/ui/Alert';
+import { AnimeAvatar, getUserAvatar } from '../components/ui/AnimeAvatar';
 import { Card } from '../components/ui/Card';
 import { useAuth } from '../context/AuthContext';
 import { formatMemberDate } from '../utils/validation';
@@ -12,6 +13,8 @@ export function DashboardPage() {
     return null;
   }
 
+  const avatarId = getUserAvatar(user);
+
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
@@ -19,17 +22,24 @@ export function DashboardPage() {
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
         <Card className="p-6 sm:p-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
-                Authenticated Session
-              </span>
-              <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                Hello, {user.name} ({user.role})
-              </h1>
-              <p className="mt-1 text-sm text-slate-600">
-                Signed in as{' '}
-                <span className="font-medium text-slate-800">{user.email}</span>
-              </p>
+            <div className="flex items-center gap-4">
+              <AnimeAvatar
+                avatarId={avatarId}
+                size="lg"
+                className="ring-2 ring-emerald-500/20 shadow-sm"
+              />
+              <div>
+                <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                  Authenticated Session
+                </span>
+                <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                  Hello, {user.name} ({user.role})
+                </h1>
+                <p className="mt-1 text-sm text-slate-600">
+                  Signed in as{' '}
+                  <span className="font-medium text-slate-800">{user.email}</span>
+                </p>
+              </div>
             </div>
 
             {user.role === 'ADMIN' && (

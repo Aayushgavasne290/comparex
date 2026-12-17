@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { extractApiErrorMessage } from '../utils/validation';
 import { Alert } from './ui/Alert';
+import { AnimeAvatar, getUserAvatar } from './ui/AnimeAvatar';
 import { Button } from './ui/Button';
 
 export function Navbar() {
@@ -17,6 +18,8 @@ export function Navbar() {
   if (!user) {
     return null;
   }
+
+  const avatarId = getUserAvatar(user);
 
   const handleLogout = async () => {
     setLogoutError(null);
@@ -69,7 +72,12 @@ export function Navbar() {
         </div>
 
         <div className="hidden items-center gap-3 md:flex">
-          <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+          <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
+            <AnimeAvatar
+              avatarId={avatarId}
+              size="sm"
+              className="ring-1 ring-slate-200"
+            />
             <span className="text-sm font-medium text-slate-800">{user.name}</span>
             <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800">
               {user.role}
@@ -101,7 +109,14 @@ export function Navbar() {
       {menuOpen && (
         <div className="border-t border-slate-200 bg-white px-4 py-3 md:hidden">
           <div className="mb-3 flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
-            <span className="text-sm font-medium text-slate-800">{user.name}</span>
+            <div className="flex items-center gap-2">
+              <AnimeAvatar
+                avatarId={avatarId}
+                size="sm"
+                className="ring-1 ring-slate-200"
+              />
+              <span className="text-sm font-medium text-slate-800">{user.name}</span>
+            </div>
             <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
               {user.role}
             </span>
