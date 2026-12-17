@@ -76,3 +76,35 @@ export function formatMemberDate(isoDate: string): string {
     year: 'numeric',
   });
 }
+
+export function formatInr(amount: number): string {
+  return `₹${amount.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function validateFdAmount(raw: string): string | null {
+  const value = Number(raw);
+  if (!raw.trim() || Number.isNaN(value)) {
+    return 'Enter a valid deposit amount';
+  }
+  if (value < 1000) {
+    return 'Deposit amount must be at least ₹1,000';
+  }
+  if (value > 100000000) {
+    return 'Deposit amount cannot exceed ₹10,00,00,000';
+  }
+  return null;
+}
+
+export function validateFdTenure(raw: string): string | null {
+  const value = Number(raw);
+  if (!raw.trim() || Number.isNaN(value) || !Number.isInteger(value)) {
+    return 'Tenure must be a whole number of months';
+  }
+  if (value < 1 || value > 120) {
+    return 'Tenure must be between 1 and 120 months';
+  }
+  return null;
+}
