@@ -32,14 +32,22 @@ export function DashboardPage() {
               </p>
             </div>
 
-            {user.role === 'ADMIN' && (
+            <div className="flex flex-wrap gap-3">
               <Link
-                to="/admin"
+                to="/fd"
                 className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
               >
-                Open Admin Console
+                Compare Fixed Deposits
               </Link>
-            )}
+              {user.role === 'ADMIN' && (
+                <Link
+                  to="/admin"
+                  className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+                >
+                  Open Admin Console
+                </Link>
+              )}
+            </div>
           </div>
         </Card>
 
