@@ -24,6 +24,7 @@ export interface SafeUser {
   id: string;
   name: string;
   email: string;
+  phoneNumber: string | null;
   role: UserRole;
   createdAt: Date;
 }
@@ -39,6 +40,15 @@ export class User {
   @Column({ type: 'varchar', length: 255, unique: true })
   email: string;
 
+  @Column({
+    name: 'phone_number',
+    type: 'varchar',
+    length: 20,
+    unique: true,
+    nullable: true,
+  })
+  phoneNumber: string | null;
+
   // select: false prevents accidental exposure in standard TypeORM queries.
   @Column({ name: 'password_hash', type: 'varchar', length: 255, select: false })
   passwordHash: string;
@@ -53,12 +63,16 @@ export class User {
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
-  // Ensure emails are always normalized to lowercase before saving.
+  // Ensure emails and phone numbers are always normalized before saving.
   @BeforeInsert()
   @BeforeUpdate()
   normalizeEmail(): void {
     if (this.email) {
       this.email = this.email.trim().toLowerCase();
+    }
+    if (this.phoneNumber !== undefined && this.phoneNumber !== null) {
+      const cleaned = this.phoneNumber.replace(/[\s()-]/g, '').trim();
+      this.phoneNumber = cleaned.length > 0 ? cleaned : null;
     }
   }
 }
