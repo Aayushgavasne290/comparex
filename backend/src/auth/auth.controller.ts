@@ -12,9 +12,18 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { CookieOptions, Response } from 'express';
 import { SafeUser } from '../users/user.entity';
-import { AuthService } from './auth.service';
+import {
+  AuthService,
+  RequestRegistrationOtpResult,
+  RequestResetOtpResult,
+} from './auth.service';
 import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
+import {
+  RequestResetOtpDto,
+  ResetPasswordWithOtpDto,
+  VerifyResetOtpDto,
+} from './dto/otp.dto';
+import { CompleteRegistrationDto, RegisterDto } from './dto/register.dto';
 import { AuthenticatedRequest, JwtAuthGuard } from './guards/jwt-auth.guard';
 
 const ACCESS_TOKEN_COOKIE = 'access_token';
@@ -27,9 +36,17 @@ export class AuthController {
     private readonly configService: ConfigService,
   ) {}
 
+  @Post('register/request-otp')
+  @HttpCode(HttpStatus.OK)
+  async requestRegistrationOtps(
+    @Body() registerDto: RegisterDto,
+  ): Promise<RequestRegistrationOtpResult> {
+    return this.authService.requestRegistrationOtps(registerDto);
+  }
+
   @Post('register')
   async register(
-    @Body() registerDto: RegisterDto,
+    @Body() registerDto: CompleteRegistrationDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ user: SafeUser }> {
     const { user, accessToken } = await this.authService.register(registerDto);
@@ -46,6 +63,30 @@ export class AuthController {
     const { user, accessToken } = await this.authService.login(loginDto);
     res.cookie(ACCESS_TOKEN_COOKIE, accessToken, this.getCookieOptions());
     return { user };
+  }
+
+  @Post('password/request-otp')
+  @HttpCode(HttpStatus.OK)
+  async requestResetOtp(
+    @Body() dto: RequestResetOtpDto,
+  ): Promise<RequestResetOtpResult> {
+    return this.authService.requestResetOtp(dto);
+  }
+
+  @Post('password/verify-otp')
+  @HttpCode(HttpStatus.OK)
+  async verifyResetOtp(
+    @Body() dto: VerifyResetOtpDto,
+  ): Promise<{ valid: boolean; message: string }> {
+    return this.authService.verifyResetOtp(dto);
+  }
+
+  @Post('password/reset')
+  @HttpCode(HttpStatus.OK)
+  async resetPassword(
+    @Body() dto: ResetPasswordWithOtpDto,
+  ): Promise<{ message: string }> {
+    return this.authService.resetPasswordWithOtp(dto);
   }
 
   @Post('logout')
