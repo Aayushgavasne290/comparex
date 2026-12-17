@@ -1,8 +1,14 @@
 import axios from 'axios';
-import { ApiErrorData } from '../types/auth';
+import { ApiErrorData, OtpChannelType } from '../types/auth';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_REGEX = /^\+?[1-9]\d{9,14}$/;
 const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[A-Za-z])(?=.*\d).+$/;
+const OTP_REGEX = /^\d{6}$/;
+
+export function normalizePhoneInput(phone: string): string {
+  return phone.replace(/[\s()-]/g, '').trim();
+}
 
 export function validateName(name: string): string | null {
   const trimmed = name.trim();
@@ -22,6 +28,36 @@ export function validateEmail(email: string): string | null {
   }
   if (!EMAIL_REGEX.test(trimmed)) {
     return 'Please enter a valid email address';
+  }
+  return null;
+}
+
+export function validatePhoneNumber(
+  phone: string,
+  required = true,
+): string | null {
+  const cleaned = normalizePhoneInput(phone);
+  if (!cleaned) {
+    return required ? 'Mobile number is required' : null;
+  }
+  if (!PHONE_REGEX.test(cleaned)) {
+    return 'Enter a valid 10–15 digit mobile number (e.g. +919876543210)';
+  }
+  return null;
+}
+
+export function validateOtpIdentifier(
+  value: string,
+  channel: OtpChannelType,
+): string | null {
+  return channel === 'EMAIL'
+    ? validateEmail(value)
+    : validatePhoneNumber(value, true);
+}
+
+export function validateOtpCode(otp: string): string | null {
+  if (!OTP_REGEX.test(otp.trim())) {
+    return 'Please enter the 6-digit OTP';
   }
   return null;
 }
