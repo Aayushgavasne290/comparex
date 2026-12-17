@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { compareFds } from '../api/fd';
 import { Navbar } from '../components/Navbar';
 import { Alert } from '../components/ui/Alert';
@@ -30,6 +30,8 @@ export function FdComparePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [data, setData] = useState<FdCompareResponse | null>(null);
 
+  const sliderTimerRef = useRef<number | null>(null);
+
   const runCompare = useCallback(
     async (
       depositAmount: number,
@@ -58,6 +60,11 @@ export function FdComparePage() {
 
   useEffect(() => {
     runCompare(100000, 12, 'REGULAR');
+    return () => {
+      if (sliderTimerRef.current !== null) {
+        window.clearTimeout(sliderTimerRef.current);
+      }
+    };
   }, [runCompare]);
 
   const handleSubmit = async (event: FormEvent) => {
@@ -76,6 +83,28 @@ export function FdComparePage() {
 
     await runCompare(Number(amount), Number(tenureMonths), category);
   };
+
+  const handleWhatIfTenureChange = (nextTenure: string) => {
+    setTenureMonths(nextTenure);
+    if (fieldErrors.tenureMonths) {
+      setFieldErrors((prev) => ({ ...prev, tenureMonths: undefined }));
+    }
+
+    const amountError = validateFdAmount(amount);
+    if (amountError) {
+      return;
+    }
+
+    if (sliderTimerRef.current !== null) {
+      window.clearTimeout(sliderTimerRef.current);
+    }
+
+    sliderTimerRef.current = window.setTimeout(() => {
+      runCompare(Number(amount), Number(nextTenure), category);
+    }, 200);
+  };
+
+  const sliderValue = Math.min(120, Math.max(1, Number(tenureMonths) || 12));
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -98,7 +127,7 @@ export function FdComparePage() {
           )}
         </div>
 
-        <Card className="p-5 sm:p-6">
+        <Card className="space-y-5 p-5 sm:p-6">
           <form
             onSubmit={handleSubmit}
             noValidate
@@ -165,13 +194,38 @@ export function FdComparePage() {
               Compare FDs
             </Button>
           </form>
+
+          <div className="border-t border-slate-200 pt-4">
+            <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+              <label htmlFor="fd-whatif-tenure">
+                What-if Tenure Explorer (live recompute)
+              </label>
+              <span className="font-semibold text-emerald-700">
+                {sliderValue} {sliderValue === 1 ? 'month' : 'months'}
+              </span>
+            </div>
+            <input
+              id="fd-whatif-tenure"
+              type="range"
+              min={1}
+              max={120}
+              step={1}
+              value={sliderValue}
+              onChange={(e) => handleWhatIfTenureChange(e.target.value)}
+              className="mt-2 h-2 w-full cursor-pointer accent-emerald-600"
+            />
+            <div className="mt-1 flex justify-between text-[11px] text-slate-400">
+              <span>1 mo</span>
+              <span>36 mo (3 yr)</span>
+              <span>60 mo (5 yr)</span>
+              <span>120 mo (10 yr)</span>
+            </div>
+          </div>
         </Card>
 
         {apiError && <Alert variant="error">{apiError}</Alert>}
 
-        {data?.disclaimer && (
-          <Alert variant="info">{data.disclaimer}</Alert>
-        )}
+        {data?.disclaimer && <Alert variant="info">{data.disclaimer}</Alert>}
 
         {isLoading && !data ? (
           <Card className="flex justify-center py-12">
@@ -234,10 +288,22 @@ export function FdComparePage() {
                         <p className="font-semibold text-slate-900">
                           {item.bankName}
                         </p>
-                        <p className="text-xs text-slate-500">
-                          {item.minTenureMonths}–{item.maxTenureMonths} mo ·{' '}
-                          {item.compoundingPerYear}x/yr
-                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          <span>
+                            {item.minTenureMonths}–{item.maxTenureMonths} mo ·{' '}
+                            {item.compoundingPerYear}x/yr
+                          </span>
+                          {item.officialUrl && (
+                            <a
+                              href={item.officialUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-medium text-emerald-700 hover:underline"
+                            >
+                              Official site
+                            </a>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-4 font-semibold text-emerald-700">
                         {item.interestRate.toFixed(2)}%
