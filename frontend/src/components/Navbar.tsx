@@ -5,6 +5,7 @@ import { extractApiErrorMessage } from '../utils/validation';
 import { Alert } from './ui/Alert';
 import { AnimeAvatar, getUserAvatar } from './ui/AnimeAvatar';
 import { Button } from './ui/Button';
+import { CompareXLogo } from './ui/CompareXLogo';
 
 export function Navbar() {
   const { user, logout } = useAuth();
@@ -49,19 +50,17 @@ export function Navbar() {
         <div className="flex items-center gap-6">
           <Link
             to="/dashboard"
-            className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-lg"
+            className="flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b4ef6]"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-sm font-bold text-white">
-              CX
-            </div>
-            <span className="text-lg font-bold tracking-tight text-slate-900">
-              CompareX
-            </span>
+            <CompareXLogo theme="light" size="sm" />
           </Link>
 
           <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
             <Link to="/dashboard" className={navLinkClass('/dashboard')}>
               Dashboard
+            </Link>
+            <Link to="/fd-compare" className={navLinkClass('/fd-compare')}>
+              FD Rates
             </Link>
             {user.role === 'ADMIN' && (
               <Link to="/admin" className={navLinkClass('/admin')}>
@@ -128,6 +127,13 @@ export function Navbar() {
               className={navLinkClass('/dashboard')}
             >
               Dashboard
+            </Link>
+            <Link
+              to="/fd-compare"
+              onClick={() => setMenuOpen(false)}
+              className={navLinkClass('/fd-compare')}
+            >
+              FD Rates
             </Link>
             {user.role === 'ADMIN' && (
               <Link

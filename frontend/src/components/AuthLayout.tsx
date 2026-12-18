@@ -1,6 +1,6 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from './ui/Alert';
+import { CompareXLogo } from './ui/CompareXLogo';
 
 type AuthTab = 'login' | 'register';
 
@@ -37,8 +37,6 @@ export function AuthLayout({
   subtitle,
   children,
 }: AuthLayoutProps) {
-  const [showFdNotice, setShowFdNotice] = useState(false);
-
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       {/* Left Hero Panel */}
@@ -86,29 +84,7 @@ export function AuthLayout({
         <div className="relative z-10 flex flex-1 flex-col justify-between">
           <div>
             {/* Brand Logo */}
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#0b4ef6] shadow-sm">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2.2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-5 w-5"
-                  aria-hidden="true"
-                >
-                  <path d="M17 3l4 4-4 4" />
-                  <path d="M21 7H9" />
-                  <path d="M7 21l-4-4 4-4" />
-                  <path d="M3 17h12" />
-                </svg>
-              </div>
-              <span className="text-xl font-bold tracking-tight text-white">
-                CompareX
-              </span>
-            </div>
+            <CompareXLogo theme="dark" size="lg" showTagline />
 
             {/* Eyebrow Badge */}
             <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-blue-400/25 bg-blue-500/10 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-200">
@@ -156,28 +132,8 @@ export function AuthLayout({
       <main className="flex flex-col justify-center bg-[#fafbfc] px-5 py-10 sm:px-10">
         <div className="mx-auto w-full max-w-[440px]">
           {/* Compact mobile brand header */}
-          <div className="mb-6 flex items-center justify-center gap-2.5 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0b4ef6] text-white shadow-sm">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2.2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-4 w-4"
-                aria-hidden="true"
-              >
-                <path d="M17 3l4 4-4 4" />
-                <path d="M21 7H9" />
-                <path d="M7 21l-4-4 4-4" />
-                <path d="M3 17h12" />
-              </svg>
-            </div>
-            <span className="text-lg font-bold tracking-tight text-slate-900">
-              CompareX
-            </span>
+          <div className="mb-6 flex justify-center lg:hidden">
+            <CompareXLogo theme="light" size="sm" />
           </div>
 
           {/* Top Sign In / Create Account Tab Switcher */}
@@ -208,9 +164,8 @@ export function AuthLayout({
           </nav>
 
           {/* Green Guest FD Comparison Pill */}
-          <button
-            type="button"
-            onClick={() => setShowFdNotice((prev) => !prev)}
+          <Link
+            to="/fd-compare"
             className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
             <svg
@@ -232,14 +187,7 @@ export function AuthLayout({
               <polygon points="12 2 20 7 4 7" />
             </svg>
             <span>Compare FD Rates Free (No Login Required)</span>
-          </button>
-
-          {showFdNotice && (
-            <Alert variant="info" className="mt-3">
-              Guest FD rate comparison will be added in an upcoming step. Sign
-              in or create an account to preview your dashboard.
-            </Alert>
-          )}
+          </Link>
 
           {/* Form Heading */}
           <div className="mt-7 mb-6">
