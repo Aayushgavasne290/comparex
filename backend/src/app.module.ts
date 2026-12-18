@@ -5,6 +5,8 @@ import { AuthModule } from './auth/auth.module';
 import { Bank } from './banks/bank.entity';
 import { FdProduct } from './fd/fd-product.entity';
 import { FdModule } from './fd/fd.module';
+import { LoanProduct } from './loans/loan-product.entity';
+import { LoansModule } from './loans/loans.module';
 import { User } from './users/user.entity';
 import { UsersModule } from './users/users.module';
 
@@ -26,7 +28,7 @@ import { UsersModule } from './users/users.module';
         username: configService.get<string>('DB_USER', 'postgres'),
         password: configService.get<string>('DB_PASS', 'postgres'),
         database: configService.get<string>('DB_NAME', 'comparex'),
-        entities: [User, Bank, FdProduct],
+        entities: [User, Bank, FdProduct, LoanProduct],
         synchronize: configService.get<string>('NODE_ENV') !== 'production',
       }),
     }),
@@ -34,6 +36,7 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     AuthModule,
     FdModule,
+    LoansModule,
   ],
 })
 export class AppModule {}

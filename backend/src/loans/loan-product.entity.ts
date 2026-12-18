@@ -1,0 +1,49 @@
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Bank } from '../banks/bank.entity';
+
+export enum LoanType {
+  HOME = 'HOME',
+  PERSONAL = 'PERSONAL',
+  EDUCATION = 'EDUCATION',
+  CAR = 'CAR',
+}
+
+@Entity('loan_products')
+export class LoanProduct {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @ManyToOne(() => Bank, { eager: true })
+  @JoinColumn({ name: 'bank_id' })
+  bank: Bank;
+
+  @Column({ name: 'loan_type', type: 'enum', enum: LoanType })
+  loanType: LoanType;
+
+  @Column({ name: 'min_amount', type: 'float' })
+  minAmount: number;
+
+  @Column({ name: 'max_amount', type: 'float' })
+  maxAmount: number;
+
+  @Column({ name: 'min_tenure_months', type: 'int' })
+  minTenureMonths: number;
+
+  @Column({ name: 'max_tenure_months', type: 'int' })
+  maxTenureMonths: number;
+
+  @Column({ name: 'interest_rate', type: 'float' })
+  interestRate: number;
+
+  @Column({ name: 'processing_fee_percent', type: 'float', default: 0 })
+  processingFeePercent: number;
+
+  @Column({ name: 'is_active', default: true })
+  isActive: boolean;
+
+  @UpdateDateColumn({ name: 'last_updated' })
+  lastUpdated: Date;
+
+  @Column({ name: 'last_verified', type: 'timestamp', nullable: true })
+  lastVerified: Date | null;
+}
