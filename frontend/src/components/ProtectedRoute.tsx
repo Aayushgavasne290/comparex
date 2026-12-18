@@ -8,12 +8,6 @@ interface ProtectedRouteProps {
   requiredRole?: UserRole;
 }
 
-/**
- * Protects private routes:
- * 1. Waits while initial GET /auth/me session check completes.
- * 2. Redirects unauthenticated visitors to /login.
- * 3. Redirects authenticated users who lack the required role to /dashboard.
- */
 export function ProtectedRoute({
   children,
   requiredRole,
@@ -22,9 +16,16 @@ export function ProtectedRoute({
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-50 via-white to-teal-50">
-        <div className="flex items-center gap-3 rounded-xl bg-white px-5 py-3 shadow-sm border border-emerald-100">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-screen items-center justify-center bg-slate-50 px-4"
+      >
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3 shadow-sm">
+          <div
+            aria-hidden="true"
+            className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent"
+          />
           <span className="text-sm font-medium text-slate-700">
             Checking session...
           </span>

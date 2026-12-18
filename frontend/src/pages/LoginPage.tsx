@@ -1,8 +1,18 @@
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '../components/AuthLayout';
+import { Alert } from '../components/ui/Alert';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
+import { PasswordToggle } from '../components/ui/PasswordToggle';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { useAuth } from '../context/AuthContext';
-import { extractApiErrorMessage, validateEmail } from '../utils/validation';
+import { ROLE_OPTIONS, UserRole } from '../types/auth';
+import {
+  extractApiErrorMessage,
+  validateEmail,
+  validateLoginPassword,
+} from '../utils/validation';
 
 interface FieldErrors {
   email?: string;
@@ -15,6 +25,8 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [accessRole, setAccessRole] = useState<UserRole>('USER');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -29,12 +41,10 @@ export function LoginPage() {
 
     const nextErrors: FieldErrors = {};
     const emailError = validateEmail(email);
-    if (emailError) {
-      nextErrors.email = emailError;
-    }
-    if (!password) {
-      nextErrors.password = 'Password is required';
-    }
+    const passwordError = validateLoginPassword(password);
+
+    if (emailError) nextErrors.email = emailError;
+    if (passwordError) nextErrors.password = passwordError;
 
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
@@ -43,11 +53,15 @@ export function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      await login({
+      const signedInUser = await login({
         email: email.trim().toLowerCase(),
         password,
       });
-      navigate('/dashboard', { replace: true });
+      const destination =
+        accessRole === 'ADMIN' && signedInUser.role === 'ADMIN'
+          ? '/admin'
+          : '/dashboard';
+      navigate(destination, { replace: true });
     } catch (err) {
       setServerError(
         extractApiErrorMessage(err, 'Invalid email or password'),
@@ -59,93 +73,88 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      title="Welcome back"
-      subtitle="Sign in to access your CompareX account"
+      activeTab="login"
+      eyebrow="Welcome back"
+      title="Sign in to your account"
+      subtitle="Enter your email and password for full member access."
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        {serverError && (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-          >
-            {serverError}
+        {serverError && <Alert variant="error">{serverError}</Alert>}
+
+        <Input
+          id="login-email"
+          label="Email address"
+          type="email"
+          autoComplete="email"
+          accent="blue"
+          value={email}
+          error={fieldErrors.email}
+          placeholder="you@example.com"
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (fieldErrors.email) {
+              setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            }
+          }}
+        />
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label
+              htmlFor="login-password"
+              className="block text-xs font-semibold text-slate-700"
+            >
+              Password
+            </label>
+            <Link
+              to="/forgot-password"
+              className="text-xs font-semibold text-[#0b4ef6] hover:underline"
+            >
+              Forgot password?
+            </Link>
           </div>
-        )}
-
-        <div>
-          <label
-            htmlFor="login-email"
-            className="block text-sm font-medium text-slate-700"
-          >
-            Email address
-          </label>
-          <input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (fieldErrors.email) {
-                setFieldErrors((prev) => ({ ...prev, email: undefined }));
-              }
-            }}
-            placeholder="you@example.com"
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-          />
-          {fieldErrors.email && (
-            <p className="mt-1 text-xs font-medium text-red-600">
-              {fieldErrors.email}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label
-            htmlFor="login-password"
-            className="block text-sm font-medium text-slate-700"
-          >
-            Password
-          </label>
-          <input
+          <Input
             id="login-password"
-            type="password"
+            label=""
+            type={showPassword ? 'text' : 'password'}
             autoComplete="current-password"
+            accent="blue"
             value={password}
+            error={fieldErrors.password}
+            placeholder="Enter your password"
             onChange={(e) => {
               setPassword(e.target.value);
               if (fieldErrors.password) {
                 setFieldErrors((prev) => ({ ...prev, password: undefined }));
               }
             }}
-            placeholder="Enter your password"
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+            rightElement={
+              <PasswordToggle
+                visible={showPassword}
+                onToggle={() => setShowPassword((prev) => !prev)}
+              />
+            }
           />
-          {fieldErrors.password && (
-            <p className="mt-1 text-xs font-medium text-red-600">
-              {fieldErrors.password}
-            </p>
-          )}
         </div>
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-emerald-400"
-        >
-          {isSubmitting ? 'Logging in...' : 'Log in'}
-        </button>
-      </form>
+        <SegmentedControl
+          label="Access role"
+          options={ROLE_OPTIONS}
+          value={accessRole}
+          onChange={setAccessRole}
+        />
 
-      <p className="mt-6 text-center text-sm text-slate-600">
-        Don&apos;t have an account?{' '}
-        <Link
-          to="/register"
-          className="font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+        <Button
+          type="submit"
+          variant="brand"
+          fullWidth
+          loading={isSubmitting}
+          loadingText="Signing in..."
+          className="mt-2 rounded-xl py-3"
         >
-          Create one
-        </Link>
-      </p>
+          Sign In
+        </Button>
+      </form>
     </AuthLayout>
   );
 }

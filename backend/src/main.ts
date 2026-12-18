@@ -9,9 +9,9 @@ async function bootstrap(): Promise<void> {
   // Parse incoming cookies so JwtAuthGuard can read "access_token".
   app.use(cookieParser());
 
-  // Allow requests with credentials (cookies) from the Vite frontend.
+  // Allow requests with credentials (cookies) from local Vite dev ports.
   app.enableCors({
-    origin: 'http://localhost:5173',
+    origin: /^http:\/\/(localhost|127\.0\.0\.1):517\d$/,
     credentials: true,
   });
 

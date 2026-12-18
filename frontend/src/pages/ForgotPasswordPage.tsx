@@ -1,0 +1,225 @@
+import { FormEvent, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import api from '../api/axios';
+import { AuthLayout } from '../components/AuthLayout';
+import {
+  OtpRequestForm,
+  OtpVerifyForm,
+} from '../components/auth/OtpStepForms';
+import { Alert } from '../components/ui/Alert';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
+import { PasswordToggle } from '../components/ui/PasswordToggle';
+import { useAuth } from '../context/AuthContext';
+import { RequestOtpResponse } from '../types/auth';
+import {
+  extractApiErrorMessage,
+  validateRegisterPassword,
+} from '../utils/validation';
+
+type ResetStep = 'REQUEST' | 'VERIFY_OTP' | 'NEW_PASSWORD' | 'DONE';
+
+export function ForgotPasswordPage() {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+
+  const [step, setStep] = useState<ResetStep>('REQUEST');
+  const [identifier, setIdentifier] = useState('');
+  const [otpChallenge, setOtpChallenge] = useState<RequestOtpResponse | null>(
+    null,
+  );
+  const [verifiedOtp, setVerifiedOtp] = useState('');
+
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | undefined>();
+  const [confirmError, setConfirmError] = useState<string | undefined>();
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [isResetting, setIsResetting] = useState(false);
+
+  if (!loading && user) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  const handleVerifyOtp = async (otp: string) => {
+    await api.post('/auth/password/verify-otp', { identifier, otp });
+    setVerifiedOtp(otp);
+    setStep('NEW_PASSWORD');
+  };
+
+  const handleResetPassword = async (event: FormEvent) => {
+    event.preventDefault();
+    setServerError(null);
+
+    const nextPassErr = validateRegisterPassword(newPassword);
+    const nextConfirmErr =
+      newPassword !== confirmPassword ? 'Passwords do not match' : undefined;
+
+    setPasswordError(nextPassErr ?? undefined);
+    setConfirmError(nextConfirmErr);
+    if (nextPassErr || nextConfirmErr) {
+      return;
+    }
+
+    setIsResetting(true);
+    try {
+      await api.post('/auth/password/reset', {
+        identifier,
+        otp: verifiedOtp,
+        newPassword,
+      });
+      setStep('DONE');
+    } catch (err) {
+      setServerError(
+        extractApiErrorMessage(err, 'Unable to reset password. Please try again.'),
+      );
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
+  const headerMeta: Record<ResetStep, { title: string; subtitle: string }> = {
+    REQUEST: {
+      title: 'Forgot your password?',
+      subtitle:
+        'Enter your registered email or mobile number to generate a reset OTP.',
+    },
+    VERIFY_OTP: {
+      title: 'Enter verification OTP',
+      subtitle: otpChallenge
+        ? `Enter the 6-digit OTP sent to ${otpChallenge.maskedTarget}.`
+        : 'Enter the 6-digit OTP to continue.',
+    },
+    NEW_PASSWORD: {
+      title: 'Set a new password',
+      subtitle: 'Choose a strong password for your CompareX account.',
+    },
+    DONE: {
+      title: 'Password updated',
+      subtitle: 'Your password has been reset successfully.',
+    },
+  };
+
+  return (
+    <AuthLayout
+      activeTab="login"
+      eyebrow="Account Recovery"
+      title={headerMeta[step].title}
+      subtitle={headerMeta[step].subtitle}
+    >
+      {step === 'REQUEST' && (
+        <OtpRequestForm
+          submitLabel="Send Reset OTP"
+          loadingText="Generating OTP..."
+          onSent={(result, normalized) => {
+            setIdentifier(normalized);
+            setOtpChallenge(result);
+            setStep('VERIFY_OTP');
+          }}
+        />
+      )}
+
+      {step === 'VERIFY_OTP' && otpChallenge && (
+        <OtpVerifyForm
+          identifier={identifier}
+          otpResponse={otpChallenge}
+          submitLabel="Verify OTP"
+          loadingText="Verifying OTP..."
+          onResent={setOtpChallenge}
+          onChangeTarget={() => {
+            setOtpChallenge(null);
+            setStep('REQUEST');
+          }}
+          onVerify={handleVerifyOtp}
+        />
+      )}
+
+      {step === 'NEW_PASSWORD' && (
+        <form onSubmit={handleResetPassword} noValidate className="space-y-4">
+          {serverError && <Alert variant="error">{serverError}</Alert>}
+
+          <Input
+            id="reset-new-password"
+            label="New password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            accent="blue"
+            maxLength={64}
+            value={newPassword}
+            error={passwordError}
+            hint="Use 8–64 characters with at least one letter and one number."
+            placeholder="Enter new password"
+            onChange={(e) => {
+              setNewPassword(e.target.value);
+              if (passwordError) setPasswordError(undefined);
+            }}
+            rightElement={
+              <PasswordToggle
+                visible={showPassword}
+                onToggle={() => setShowPassword((prev) => !prev)}
+              />
+            }
+          />
+
+          <Input
+            id="reset-confirm-password"
+            label="Confirm new password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            accent="blue"
+            maxLength={64}
+            value={confirmPassword}
+            error={confirmError}
+            placeholder="Re-enter new password"
+            onChange={(e) => {
+              setConfirmPassword(e.target.value);
+              if (confirmError) setConfirmError(undefined);
+            }}
+          />
+
+          <Button
+            type="submit"
+            variant="brand"
+            fullWidth
+            loading={isResetting}
+            loadingText="Updating password..."
+            className="rounded-xl py-3"
+          >
+            Reset Password
+          </Button>
+        </form>
+      )}
+
+      {step === 'DONE' && (
+        <div className="space-y-4">
+          <Alert variant="success">
+            Your password has been updated. You can now sign in with your new
+            password.
+          </Alert>
+          <Button
+            type="button"
+            variant="brand"
+            fullWidth
+            onClick={() => navigate('/login', { replace: true })}
+            className="rounded-xl py-3"
+          >
+            Go to Sign In
+          </Button>
+        </div>
+      )}
+
+      {step !== 'DONE' && (
+        <div className="mt-6 text-center text-sm text-slate-600">
+          Remembered your password?{' '}
+          <Link
+            to="/login"
+            className="font-semibold text-[#0b4ef6] hover:underline"
+          >
+            Back to Sign In
+          </Link>
+        </div>
+      )}
+    </AuthLayout>
+  );
+}
