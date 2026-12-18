@@ -64,6 +64,9 @@ export function Navbar() {
             <Link to="/fd" className={navLinkClass('/fd')}>
               FD Compare
             </Link>
+            <Link to="/loans" className={navLinkClass('/loans')}>
+              Loan Compare
+            </Link>
             {user?.role === 'ADMIN' && (
               <Link to="/admin" className={navLinkClass('/admin')}>
                 Admin
@@ -150,6 +153,13 @@ export function Navbar() {
               className={navLinkClass('/fd')}
             >
               FD Compare
+            </Link>
+            <Link
+              to="/loans"
+              onClick={() => setMenuOpen(false)}
+              className={navLinkClass('/loans')}
+            >
+              Loan Compare
             </Link>
             {user?.role === 'ADMIN' && (
               <Link

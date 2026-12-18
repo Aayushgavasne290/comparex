@@ -39,6 +39,12 @@ export function DashboardPage() {
               >
                 Compare Fixed Deposits
               </Link>
+              <Link
+                to="/loans"
+                className="inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+              >
+                Compare Loans &amp; EMI
+              </Link>
               {user.role === 'ADMIN' && (
                 <Link
                   to="/admin"
