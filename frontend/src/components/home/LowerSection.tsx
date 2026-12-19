@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { HomeRateUpdateItem } from '../../api/home';
 
 interface LowerSectionProps {
@@ -99,6 +100,7 @@ function getUpdatePill(item: HomeRateUpdateItem): {
 }
 
 export function LowerSection({ updates, loading }: LowerSectionProps) {
+  const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
   const visibleUpdates = updates.slice(0, 4);
 
   return (
@@ -168,11 +170,17 @@ export function LowerSection({ updates, loading }: LowerSectionProps) {
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white p-1.5 shadow-sm">
-                      {logoPath ? (
+                      {logoPath && !failedLogos[item.id] ? (
                         <img
                           src={logoPath}
                           alt={`${item.bankName} logo`}
                           loading="lazy"
+                          onError={() =>
+                            setFailedLogos((prev) => ({
+                              ...prev,
+                              [item.id]: true,
+                            }))
+                          }
                           className="h-full w-full object-contain"
                         />
                       ) : (
