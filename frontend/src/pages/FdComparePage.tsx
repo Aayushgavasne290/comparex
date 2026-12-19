@@ -106,13 +106,9 @@ export function FdComparePage() {
             >
               Compare FD Rates Free (No Login Required)
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTopTab('LOANS')}
-              className={topTabClass('LOANS')}
-            >
+            <Link to="/loans" className={topTabClass('LOANS')}>
               Loans &amp; EMI
-            </button>
+            </Link>
             <button
               type="button"
               onClick={() => setActiveTopTab('CARDS')}
@@ -153,13 +149,9 @@ export function FdComparePage() {
           >
             FD Rates (No Login)
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTopTab('LOANS')}
-            className={topTabClass('LOANS')}
-          >
+          <Link to="/loans" className={topTabClass('LOANS')}>
             Loans &amp; EMI
-          </button>
+          </Link>
           <button
             type="button"
             onClick={() => setActiveTopTab('CARDS')}

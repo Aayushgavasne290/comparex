@@ -6,6 +6,7 @@ import { AiAssistantPage } from './pages/AiAssistantPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FdComparePage } from './pages/FdComparePage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { LoanComparePage } from './pages/LoanComparePage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 
@@ -33,6 +34,15 @@ export function App() {
             element={
               <ProtectedRoute>
                 <AiAssistantPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/loans"
+            element={
+              <ProtectedRoute>
+                <LoanComparePage />
               </ProtectedRoute>
             }
           />
