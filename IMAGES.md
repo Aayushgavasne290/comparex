@@ -8,6 +8,8 @@ All home page photos are stored locally in `frontend/public/images/` (never hotl
 - `toolkit-fd.jpg` — Plant sprout growing from coins. Photo by **micheile henderson** on [Unsplash](https://images.unsplash.com/photo-1579621970563-ebec7560ff3e) (Unsplash License).
 - `toolkit-loans.jpg` — Miniature house model with keys on a wooden table. Photo by **Tierra Mallorca** on [Unsplash](https://images.unsplash.com/photo-1560518883-ce09059eeffa) (Unsplash License).
 - `toolkit-cards.jpg` — Hand holding a payment card over a laptop. Photo by **rupixen** on [Unsplash](https://images.unsplash.com/photo-1563013544-824ae1b704d3) (Unsplash License).
+- `loan-vehicle.jpg` — Miniature blue car model. Photo via [Unsplash](https://images.unsplash.com/photo-1520575839349-52ff2532d910) (Unsplash License).
+- `loan-personal.jpg` — Signing loan paperwork on a desk. Photo via [Unsplash](https://images.unsplash.com/photo-1450101499163-c8848c66ca85) (Unsplash License).
 
 ## Profile Avatars (`frontend/public/images/`)
 
