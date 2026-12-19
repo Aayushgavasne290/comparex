@@ -143,7 +143,7 @@ export class HomeService {
          INNER JOIN banks b ON b.id = lp.bank_id
          WHERE lp.is_active = true
            AND b.is_active = true
-           AND UPPER(lp.category::text) = 'HOME'
+           AND UPPER(lp.loan_type::text) = 'HOME'
          ORDER BY lp.last_updated DESC, lp.interest_rate ASC`,
       )) as Array<{
         id: string;

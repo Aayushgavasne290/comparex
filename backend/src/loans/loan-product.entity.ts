@@ -10,8 +10,9 @@ import { Bank } from '../banks/bank.entity';
 
 export enum LoanType {
   HOME = 'HOME',
-  VEHICLE = 'VEHICLE',
+  CAR = 'CAR',
   PERSONAL = 'PERSONAL',
+  EDUCATION = 'EDUCATION',
 }
 
 @Entity('loan_products')
