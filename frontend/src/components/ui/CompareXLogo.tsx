@@ -5,9 +5,15 @@ interface CompareXLogoProps {
 }
 
 const MARK_SIZE_CLASSES = {
-  sm: 'h-9 w-9 p-1',
-  md: 'h-10 w-10 p-1',
-  lg: 'h-12 w-12 p-1.5',
+  sm: 'h-9 w-9',
+  md: 'h-10 w-10',
+  lg: 'h-11 w-11',
+} as const;
+
+const ICON_SIZE_CLASSES = {
+  sm: 'h-5 w-5',
+  md: 'h-5 w-5',
+  lg: 'h-6 w-6',
 } as const;
 
 const TEXT_SIZE_CLASSES = {
@@ -29,27 +35,31 @@ export function CompareXLogo({
   return (
     <div className="inline-flex items-center gap-2.5">
       <div
-        className={`flex shrink-0 items-center justify-center rounded-xl shadow-sm ${
-          isDark
-            ? 'bg-white/95 ring-1 ring-white/20'
-            : 'border border-slate-200/90 bg-white'
-        } ${MARK_SIZE_CLASSES[size]}`}
+        className={`flex shrink-0 items-center justify-center rounded-xl bg-[#155eef] text-white shadow-sm ${MARK_SIZE_CLASSES[size]}`}
       >
-        <img
-          src="/comparex-mark.png"
-          alt="CompareX logo"
-          className="h-full w-full object-contain"
-        />
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={ICON_SIZE_CLASSES[size]}
+        >
+          <path d="M7 8h11l-3-3" />
+          <path d="M17 16H6l3 3" />
+        </svg>
       </div>
 
       <div className="leading-none">
         <span
           className={`font-bold tracking-tight ${TEXT_SIZE_CLASSES[size]} ${
-            isDark ? 'text-white' : 'text-[#0a1428]'
+            isDark ? 'text-white' : 'text-slate-900'
           }`}
         >
           Compare
-          <span className="bg-gradient-to-tr from-cyan-400 via-[#0b4ef6] to-amber-400 bg-clip-text text-transparent">
+          <span className={isDark ? 'text-[#60a5fa]' : 'text-[#155eef]'}>
             X
           </span>
         </span>

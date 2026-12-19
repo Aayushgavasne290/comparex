@@ -3,9 +3,15 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { extractApiErrorMessage } from '../utils/validation';
 import { Alert } from './ui/Alert';
-import { AnimeAvatar, getUserAvatar } from './ui/AnimeAvatar';
-import { Button } from './ui/Button';
 import { CompareXLogo } from './ui/CompareXLogo';
+import { UserAvatar, useUserAvatar } from './ui/UserAvatar';
+
+const NAV_ITEMS = [
+  { label: 'Home', path: '/dashboard' },
+  { label: 'Fixed Deposits', path: '/fd-compare' },
+  { label: 'Loans & EMI', path: '/loans' },
+  { label: 'Credit Cards', path: '/cards' },
+] as const;
 
 export function Navbar() {
   const { user, logout } = useAuth();
@@ -15,12 +21,21 @@ export function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
+  const { avatarChoice } = useUserAvatar(user?.id);
 
   if (!user) {
     return null;
   }
 
-  const avatarId = getUserAvatar(user);
+  const navItems =
+    user.role === 'ADMIN'
+      ? [...NAV_ITEMS, { label: 'Admin', path: '/admin' } as const]
+      : NAV_ITEMS;
+
+  const isActivePath = (path: string) =>
+    path === '/dashboard'
+      ? location.pathname === '/dashboard' || location.pathname === '/'
+      : location.pathname === path;
 
   const handleLogout = async () => {
     setLogoutError(null);
@@ -37,59 +52,85 @@ export function Navbar() {
     }
   };
 
-  const navLinkClass = (path: string) =>
-    `rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-      location.pathname === path
-        ? 'bg-emerald-50 text-emerald-700'
-        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+  const desktopLinkClass = (path: string) => {
+    const active = isActivePath(path);
+    return `relative flex h-16 items-center px-1 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] rounded-sm ${
+      active
+        ? 'font-semibold text-[#155eef] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#155eef]'
+        : 'font-medium text-slate-600 hover:text-slate-900'
+    }`;
+  };
+
+  const mobileLinkClass = (path: string) =>
+    `rounded-xl px-3 py-2 text-sm transition ${
+      isActivePath(path)
+        ? 'bg-blue-50 font-semibold text-[#155eef]'
+        : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
     }`;
 
   return (
-    <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
-        <div className="flex items-center gap-6">
-          <Link
-            to="/dashboard"
-            className="flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b4ef6]"
-          >
-            <CompareXLogo theme="light" size="sm" />
-          </Link>
+    <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <Link
+          to="/dashboard"
+          className="flex shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef]"
+        >
+          <CompareXLogo theme="light" size="sm" />
+        </Link>
 
-          <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
-            <Link to="/dashboard" className={navLinkClass('/dashboard')}>
-              Dashboard
+        <nav
+          aria-label="Main navigation"
+          className="hidden items-center gap-7 md:flex"
+        >
+          {navItems.map((item) => (
+            <Link
+              key={item.path}
+              to={item.path}
+              aria-current={isActivePath(item.path) ? 'page' : undefined}
+              className={desktopLinkClass(item.path)}
+            >
+              {item.label}
             </Link>
-            <Link to="/fd-compare" className={navLinkClass('/fd-compare')}>
-              FD Rates
-            </Link>
-            {user.role === 'ADMIN' && (
-              <Link to="/admin" className={navLinkClass('/admin')}>
-                Admin
-              </Link>
-            )}
-          </nav>
-        </div>
+          ))}
+        </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
-          <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
-            <AnimeAvatar
-              avatarId={avatarId}
+        <div className="hidden items-center gap-2.5 md:flex">
+          <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1.5 pr-3">
+            <UserAvatar
+              choice={avatarChoice}
               size="sm"
               className="ring-1 ring-slate-200"
             />
-            <span className="text-sm font-medium text-slate-800">{user.name}</span>
-            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800">
-              {user.role}
+            <span
+              title={user.name}
+              className="max-w-[120px] truncate text-sm font-medium text-slate-800"
+            >
+              {user.name}
             </span>
           </div>
-          <Button
-            variant="secondary"
-            loading={isLoggingOut}
-            loadingText="Logging out..."
+
+          <button
+            type="button"
+            disabled={isLoggingOut}
             onClick={handleLogout}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Logout
-          </Button>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4 text-slate-500"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>{isLoggingOut ? 'Logging out...' : 'Log Out'}</span>
+          </button>
         </div>
 
         <button
@@ -97,7 +138,7 @@ export function Navbar() {
           aria-label="Toggle navigation menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((prev) => !prev)}
-          className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 md:hidden"
+          className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] md:hidden"
         >
           <span className="text-xs font-semibold">
             {menuOpen ? 'Close' : 'Menu'}
@@ -107,60 +148,23 @@ export function Navbar() {
 
       {menuOpen && (
         <div className="border-t border-slate-200 bg-white px-4 py-3 md:hidden">
-          <div className="mb-3 flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
-            <div className="flex items-center gap-2">
-              <AnimeAvatar
-                avatarId={avatarId}
-                size="sm"
-                className="ring-1 ring-slate-200"
-              />
-              <span className="text-sm font-medium text-slate-800">{user.name}</span>
-            </div>
-            <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-              {user.role}
-            </span>
-          </div>
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
-            <Link
-              to="/dashboard"
-              onClick={() => setMenuOpen(false)}
-              className={navLinkClass('/dashboard')}
-            >
-              Dashboard
-            </Link>
-            <Link
-              to="/fd-compare"
-              onClick={() => setMenuOpen(false)}
-              className={navLinkClass('/fd-compare')}
-            >
-              FD Rates
-            </Link>
-            {user.role === 'ADMIN' && (
+            {navItems.map((item) => (
               <Link
-                to="/admin"
+                key={item.path}
+                to={item.path}
                 onClick={() => setMenuOpen(false)}
-                className={navLinkClass('/admin')}
+                className={mobileLinkClass(item.path)}
               >
-                Admin
+                {item.label}
               </Link>
-            )}
+            ))}
           </nav>
-          <div className="mt-3">
-            <Button
-              variant="secondary"
-              fullWidth
-              loading={isLoggingOut}
-              loadingText="Logging out..."
-              onClick={handleLogout}
-            >
-              Logout
-            </Button>
-          </div>
         </div>
       )}
 
       {logoutError && (
-        <div className="mx-auto max-w-5xl px-4 pb-3 sm:px-6">
+        <div className="mx-auto max-w-6xl px-4 pb-3 sm:px-6">
           <Alert variant="error">{logoutError}</Alert>
         </div>
       )}
