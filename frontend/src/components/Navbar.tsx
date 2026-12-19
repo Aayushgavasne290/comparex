@@ -4,7 +4,12 @@ import { useAuth } from '../context/AuthContext';
 import { extractApiErrorMessage } from '../utils/validation';
 import { Alert } from './ui/Alert';
 import { CompareXLogo } from './ui/CompareXLogo';
-import { UserAvatar, useUserAvatar } from './ui/UserAvatar';
+import {
+  AVATAR_OPTIONS,
+  UserAvatar,
+  useUserAvatar,
+} from './ui/UserAvatar';
+import { AvatarPickerDropdown } from './AvatarPickerDropdown';
 
 const NAV_ITEMS = [
   { label: 'Home', path: '/dashboard' },
@@ -21,7 +26,7 @@ export function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
-  const { avatarChoice } = useUserAvatar(user?.id);
+  const { avatarChoice, updateAvatarChoice } = useUserAvatar(user?.id);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -99,19 +104,11 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
-          <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1.5 pr-3">
-            <UserAvatar
-              choice={avatarChoice}
-              size="sm"
-              className="ring-1 ring-slate-200"
-            />
-            <span
-              title={user.name}
-              className="max-w-[120px] truncate text-sm font-medium text-slate-800"
-            >
-              {user.name}
-            </span>
-          </div>
+          <AvatarPickerDropdown
+            userName={user.name}
+            avatarChoice={avatarChoice}
+            onSelect={updateAvatarChoice}
+          />
 
           <button
             type="button"
@@ -177,18 +174,43 @@ export function Navbar() {
 
       {menuOpen && (
         <div className="border-t border-slate-200 bg-white px-4 py-4 shadow-sm md:hidden">
-          <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2">
-            <UserAvatar
-              choice={avatarChoice}
-              size="sm"
-              className="ring-1 ring-slate-200"
-            />
-            <span
-              title={user.name}
-              className="truncate text-sm font-semibold text-slate-800"
-            >
-              {user.name}
-            </span>
+          <div className="mb-3 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <UserAvatar
+                  choice={avatarChoice}
+                  size="sm"
+                  className="ring-1 ring-slate-200"
+                />
+                <span
+                  title={user.name}
+                  className="truncate text-sm font-semibold text-slate-800"
+                >
+                  {user.name}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5" role="group" aria-label="Choose your avatar">
+                {AVATAR_OPTIONS.map((option) => {
+                  const selected = option.id === avatarChoice;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-label={`Select ${option.label} avatar`}
+                      aria-pressed={selected}
+                      onClick={() => updateAvatarChoice(option.id)}
+                      className={`rounded-full p-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] ${
+                        selected
+                          ? 'ring-2 ring-[#155eef]'
+                          : 'opacity-70 hover:opacity-100'
+                      }`}
+                    >
+                      <UserAvatar choice={option.id} size="sm" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
