@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { extractApiErrorMessage } from '../utils/validation';
@@ -22,6 +22,10 @@ export function Navbar() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const { avatarChoice } = useUserAvatar(user?.id);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
 
   if (!user) {
     return null;
@@ -135,24 +139,64 @@ export function Navbar() {
 
         <button
           type="button"
-          aria-label="Toggle navigation menu"
+          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((prev) => !prev)}
-          className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] md:hidden"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] md:hidden"
         >
-          <span className="text-xs font-semibold">
-            {menuOpen ? 'Close' : 'Menu'}
-          </span>
+          {menuOpen ? (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              className="h-5 w-5"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          ) : (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              className="h-5 w-5"
+            >
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+            </svg>
+          )}
         </button>
       </div>
 
       {menuOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-3 md:hidden">
+        <div className="border-t border-slate-200 bg-white px-4 py-4 shadow-sm md:hidden">
+          <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2">
+            <UserAvatar
+              choice={avatarChoice}
+              size="sm"
+              className="ring-1 ring-slate-200"
+            />
+            <span
+              title={user.name}
+              className="truncate text-sm font-semibold text-slate-800"
+            >
+              {user.name}
+            </span>
+          </div>
+
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
             {navItems.map((item) => (
               <Link
                 key={item.path}
                 to={item.path}
+                aria-current={isActivePath(item.path) ? 'page' : undefined}
                 onClick={() => setMenuOpen(false)}
                 className={mobileLinkClass(item.path)}
               >
@@ -160,6 +204,31 @@ export function Navbar() {
               </Link>
             ))}
           </nav>
+
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            <button
+              type="button"
+              disabled={isLoggingOut}
+              onClick={handleLogout}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4 text-slate-500"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span>{isLoggingOut ? 'Logging out...' : 'Log Out'}</span>
+            </button>
+          </div>
         </div>
       )}
 
