@@ -16,7 +16,14 @@ const NAV_ITEMS = [
   { label: 'Fixed Deposits', path: '/fd-compare' },
   { label: 'Loans & EMI', path: '/loans' },
   { label: 'Credit Cards', path: '/cards' },
+  { label: 'AI Assistant', path: '/ai-assistant', badge: 'Soon' },
 ] as const;
+
+interface NavItemConfig {
+  label: string;
+  path: string;
+  badge?: string;
+}
 
 export function Navbar() {
   const { user, logout } = useAuth();
@@ -49,9 +56,9 @@ export function Navbar() {
     return null;
   }
 
-  const navItems =
+  const navItems: readonly NavItemConfig[] =
     user.role === 'ADMIN'
-      ? [...NAV_ITEMS, { label: 'Admin', path: '/admin' } as const]
+      ? [...NAV_ITEMS, { label: 'Admin', path: '/admin' }]
       : NAV_ITEMS;
 
   const isActivePath = (path: string) =>
@@ -102,7 +109,7 @@ export function Navbar() {
 
         <nav
           aria-label="Main navigation"
-          className="hidden items-center gap-7 md:flex"
+          className="hidden items-center gap-6 md:flex"
         >
           {navItems.map((item) => (
             <Link
@@ -111,7 +118,12 @@ export function Navbar() {
               aria-current={isActivePath(item.path) ? 'page' : undefined}
               className={desktopLinkClass(item.path)}
             >
-              {item.label}
+              <span>{item.label}</span>
+              {item.badge && (
+                <span className="ml-1.5 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#155eef] ring-1 ring-blue-200/80">
+                  {item.badge}
+                </span>
+              )}
             </Link>
           ))}
         </nav>
@@ -233,9 +245,14 @@ export function Navbar() {
                 to={item.path}
                 aria-current={isActivePath(item.path) ? 'page' : undefined}
                 onClick={() => setMenuOpen(false)}
-                className={mobileLinkClass(item.path)}
+                className={`${mobileLinkClass(item.path)} flex items-center justify-between`}
               >
-                {item.label}
+                <span>{item.label}</span>
+                {item.badge && (
+                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-[#155eef] ring-1 ring-blue-200/80">
+                    {item.badge}
+                  </span>
+                )}
               </Link>
             ))}
           </nav>
