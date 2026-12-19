@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchHomeHighlights, HomeHighlights } from '../api/home';
 import { HeroSection } from '../components/home/HeroSection';
+import { ToolkitSection } from '../components/home/ToolkitSection';
 import { Navbar } from '../components/Navbar';
 import { useUserAvatar } from '../components/ui/UserAvatar';
 import { useAuth } from '../context/AuthContext';
@@ -54,6 +55,8 @@ export function DashboardPage() {
           highlights={highlights}
           loading={loading}
         />
+
+        <ToolkitSection highlights={highlights} loading={loading} />
       </main>
     </div>
   );
