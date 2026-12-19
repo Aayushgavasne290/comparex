@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { fetchHomeHighlights, HomeHighlights } from '../api/home';
 import { HeroSection } from '../components/home/HeroSection';
 import { LowerSection } from '../components/home/LowerSection';
@@ -13,33 +13,35 @@ export function DashboardPage() {
 
   const [highlights, setHighlights] = useState<HomeHighlights | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  const loadHighlights = useCallback(async (isActive: () => boolean = () => true) => {
+    setLoading(true);
+    setLoadFailed(false);
+    try {
+      const data = await fetchHomeHighlights();
+      if (isActive()) {
+        setHighlights(data);
+      }
+    } catch {
+      if (isActive()) {
+        setHighlights(null);
+        setLoadFailed(true);
+      }
+    } finally {
+      if (isActive()) {
+        setLoading(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
-
-    const loadHighlights = async () => {
-      try {
-        const data = await fetchHomeHighlights();
-        if (active) {
-          setHighlights(data);
-        }
-      } catch {
-        if (active) {
-          setHighlights(null);
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    };
-
-    loadHighlights();
-
+    loadHighlights(() => active);
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadHighlights]);
 
   if (!user) {
     return null;
@@ -56,6 +58,22 @@ export function DashboardPage() {
           highlights={highlights}
           loading={loading}
         />
+
+        {loadFailed && !loading && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 shadow-sm"
+          >
+            <span>Could not load live rate highlights right now.</span>
+            <button
+              type="button"
+              onClick={() => loadHighlights()}
+              className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[#155eef] transition hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef]"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         <ToolkitSection highlights={highlights} loading={loading} />
 
