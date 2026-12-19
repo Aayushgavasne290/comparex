@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchHomeHighlights, HomeHighlights } from '../api/home';
 import { HeroSection } from '../components/home/HeroSection';
+import { LowerSection } from '../components/home/LowerSection';
 import { ToolkitSection } from '../components/home/ToolkitSection';
 import { Navbar } from '../components/Navbar';
 import { useUserAvatar } from '../components/ui/UserAvatar';
@@ -57,6 +58,16 @@ export function DashboardPage() {
         />
 
         <ToolkitSection highlights={highlights} loading={loading} />
+
+        <LowerSection
+          updates={highlights?.recentUpdates ?? []}
+          loading={loading}
+        />
+
+        <footer className="pb-4 pt-1 text-center text-xs text-slate-400">
+          Sample rates for comparison only. Verify final terms with the
+          financial institution.
+        </footer>
       </main>
     </div>
   );
