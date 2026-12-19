@@ -1,0 +1,18 @@
+# Image & Asset Credits
+
+All home page photos are stored locally in `frontend/public/images/` (never hotlinked) and loaded lazily where appropriate.
+
+## Photos (`frontend/public/images/`)
+
+- `hero-calculator.jpg` — Hand holding a smartphone calculator over financial documents. Photo by **Kelly Sikkema** on [Unsplash](https://unsplash.com/photos/hand-holding-smartphone-with-calculator-app-554224155) (Unsplash License).
+- `toolkit-fd.jpg` — Plant sprout growing from coins. Photo by **micheile henderson** on [Unsplash](https://images.unsplash.com/photo-1579621970563-ebec7560ff3e) (Unsplash License).
+- `toolkit-loans.jpg` — Miniature house model with keys on a wooden table. Photo by **Tierra Mallorca** on [Unsplash](https://images.unsplash.com/photo-1560518883-ce09059eeffa) (Unsplash License).
+- `toolkit-cards.jpg` — Hand holding a payment card over a laptop. Photo by **rupixen** on [Unsplash](https://images.unsplash.com/photo-1563013544-824ae1b704d3) (Unsplash License).
+
+## Profile Avatars (`frontend/public/images/`)
+
+- `avatar-male.jpg`, `avatar-female.jpg`, `avatar-other.jpg` — Locally generated portrait illustrations created for the CompareX profile avatar picker.
+
+## Bank Logos (`frontend/public/logos/`)
+
+- Local SVG emblems (`axis.svg`, `bajaj.svg`, `bandhan.svg`, `bob.svg`, `canara.svg`, `federal.svg`, `hdfc.svg`, `icici.svg`, `idfc.svg`, `indusind.svg`, `kotak.svg`, `pnb.svg`, `rbl.svg`, `sbi.svg`, `shriram.svg`, `union.svg`, `yes.svg`) reused from the existing repository for institutional identification.
