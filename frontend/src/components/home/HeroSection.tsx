@@ -142,11 +142,11 @@ export function HeroSection({
             />
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2.5 sm:gap-3">
+          <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
             {stats.map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3 backdrop-blur-sm"
+                className="rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2.5 backdrop-blur-sm sm:px-3.5 sm:py-3"
               >
                 <p className="text-xs font-medium text-slate-400">
                   {stat.label}
