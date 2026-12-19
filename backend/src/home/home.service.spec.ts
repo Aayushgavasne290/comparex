@@ -99,4 +99,69 @@ describe('HomeService', () => {
       recentUpdates: [],
     });
   });
+
+  it('merges optional loan and card highlights and caps recent updates at four', async () => {
+    const t1 = new Date('2026-12-19T12:00:00.000Z');
+    const t2 = new Date('2026-12-19T11:00:00.000Z');
+    const t3 = new Date('2026-12-19T10:00:00.000Z');
+    const t4 = new Date('2026-12-19T09:00:00.000Z');
+    const t5 = new Date('2026-12-19T08:00:00.000Z');
+
+    mockGetMany.mockResolvedValue([
+      {
+        id: 'fd-1',
+        category: CustomerCategory.REGULAR,
+        interestRate: 7.75,
+        lastUpdated: t4,
+        bank: { id: 'b1', name: 'Bajaj Finance', isActive: true },
+      },
+      {
+        id: 'fd-2',
+        category: CustomerCategory.REGULAR,
+        interestRate: 7.15,
+        lastUpdated: t5,
+        bank: { id: 'b2', name: 'HDFC Bank', isActive: true },
+      },
+    ]);
+
+    mockDataSource.query
+      .mockResolvedValueOnce([{ exists: true }])
+      .mockResolvedValueOnce([
+        {
+          id: 'loan-1',
+          bank_name: 'SBI',
+          interest_rate: 8.35,
+          last_updated: t2,
+        },
+        {
+          id: 'loan-2',
+          bank_name: 'HDFC Bank',
+          interest_rate: 8.5,
+          last_updated: t3,
+        },
+      ])
+      .mockResolvedValueOnce([{ exists: true }])
+      .mockResolvedValueOnce([
+        {
+          id: 'card-1',
+          bank_name: 'Axis Bank',
+          max_cashback_rate: 5.0,
+          last_updated: t1,
+        },
+      ]);
+
+    const result = await service.getHighlights();
+
+    expect(result.bestFdRate).toBe(7.75);
+    expect(result.lowestHomeLoanRate).toBe(8.35);
+    expect(result.bestCashbackRate).toBe(5);
+    expect(result.latestUpdatedAt).toBe(t1.toISOString());
+    expect(result.recentUpdates).toHaveLength(4);
+    expect(result.recentUpdates.map((item) => item.id)).toEqual([
+      'card-card-1',
+      'loan-loan-1',
+      'loan-loan-2',
+      'fd-fd-1',
+    ]);
+  });
 });
