@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { compareLoans, LoanOfferItem, LoanType } from '../api/loans';
+import { AiFaqSection, FaqItem } from '../components/AiFaqSection';
 import { CibilScoreGate } from '../components/CibilScoreGate';
 import { BankBadge } from '../components/loans/BankBadge';
 import { LoanBreakdownModal } from '../components/loans/LoanBreakdownModal';
@@ -119,6 +120,26 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
     if (offers.length === 0) return 1;
     return Math.max(...offers.map((offer) => offer.totalCost), 1);
   }, [offers]);
+
+  const loanFaqs: FaqItem[] = [
+    {
+      question: 'Why are offers ranked by total borrowing cost instead of only interest rate?',
+      answer:
+        'A lender with a slightly lower interest rate can still cost more overall if it charges a higher processing fee. Total borrowing cost adds principal, lifetime interest, and processing fee together.',
+    },
+    {
+      question: `How does my CIBIL score (${cibilScore}) affect loan approval and rates?`,
+      answer:
+        cibilScore >= 750
+          ? 'With a 750+ CIBIL score, you typically qualify for the lowest advertised interest slabs and faster underwriting across major banks.'
+          : 'Lenders use CIBIL score thresholds (usually 700–750+) for their lowest slabs. Scores below a lender threshold are flagged so you can compare realistic options.',
+    },
+    {
+      question: 'How does changing repayment tenure affect EMI vs total interest?',
+      answer:
+        'A longer tenure lowers your monthly EMI, making cash flow easier, but increases total interest paid over the life of the loan.',
+    },
+  ];
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
@@ -455,6 +476,12 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
           )}
         </div>
       </div>
+
+      <AiFaqSection
+        contextSummary={`Using your live ${activeCategory.label.toLowerCase()} comparison`}
+        placeholder="Ask me about EMIs, processing fees, CIBIL fit, or tenure..."
+        faqs={loanFaqs}
+      />
 
       <LoanBreakdownModal
         offer={selectedOffer}
