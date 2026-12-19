@@ -1,100 +1,59 @@
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { fetchHomeHighlights, HomeHighlights } from '../api/home';
+import { HeroSection } from '../components/home/HeroSection';
 import { Navbar } from '../components/Navbar';
-import { Alert } from '../components/ui/Alert';
-import { AnimeAvatar, getUserAvatar } from '../components/ui/AnimeAvatar';
-import { Card } from '../components/ui/Card';
+import { useUserAvatar } from '../components/ui/UserAvatar';
 import { useAuth } from '../context/AuthContext';
-import { formatMemberDate } from '../utils/validation';
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const { avatarChoice } = useUserAvatar(user?.id);
+
+  const [highlights, setHighlights] = useState<HomeHighlights | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadHighlights = async () => {
+      try {
+        const data = await fetchHomeHighlights();
+        if (active) {
+          setHighlights(data);
+        }
+      } catch {
+        if (active) {
+          setHighlights(null);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadHighlights();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (!user) {
     return null;
   }
 
-  const avatarId = getUserAvatar(user);
-
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900">
       <Navbar />
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-        <Card className="p-6 sm:p-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
-              <AnimeAvatar
-                avatarId={avatarId}
-                size="lg"
-                className="ring-2 ring-emerald-500/20 shadow-sm"
-              />
-              <div>
-                <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
-                  Authenticated Session
-                </span>
-                <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                  Hello, {user.name} ({user.role})
-                </h1>
-                <p className="mt-1 text-sm text-slate-600">
-                  Signed in as{' '}
-                  <span className="font-medium text-slate-800">{user.email}</span>
-                </p>
-              </div>
-            </div>
-
-            {user.role === 'ADMIN' && (
-              <Link
-                to="/admin"
-                className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
-              >
-                Open Admin Console
-              </Link>
-            )}
-          </div>
-        </Card>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Card className="p-5 transition hover:border-emerald-200">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Account Role
-            </p>
-            <p className="mt-2 text-lg font-semibold text-emerald-700">
-              {user.role}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Role-based access control enabled
-            </p>
-          </Card>
-
-          <Card className="p-5 transition hover:border-emerald-200">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Member Since
-            </p>
-            <p className="mt-2 text-lg font-semibold text-slate-900">
-              {formatMemberDate(user.createdAt)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Verified account record
-            </p>
-          </Card>
-
-          <Card className="p-5 transition hover:border-emerald-200 sm:col-span-2 lg:col-span-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Session Security
-            </p>
-            <p className="mt-2 text-lg font-semibold text-slate-900">
-              HttpOnly JWT Cookie
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Active 24-hour signed session
-            </p>
-          </Card>
-        </div>
-
-        <Alert variant="info">
-          CompareX Module M1 (Authentication &amp; Role Management) is active.
-          Banking comparison modules (FDs, Loans, Credit Cards) will appear here next.
-        </Alert>
+      <main className="mx-auto max-w-6xl space-y-10 px-4 py-7 sm:px-6 lg:py-9">
+        <HeroSection
+          userName={user.name}
+          avatarChoice={avatarChoice}
+          highlights={highlights}
+          loading={loading}
+        />
       </main>
     </div>
   );

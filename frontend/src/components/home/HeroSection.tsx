@@ -1,0 +1,171 @@
+import { HomeHighlights } from '../../api/home';
+import { AvatarChoice, UserAvatar } from '../ui/UserAvatar';
+
+interface HeroSectionProps {
+  userName: string;
+  avatarChoice: AvatarChoice;
+  highlights: HomeHighlights | null;
+  loading: boolean;
+}
+
+function formatUpdatedBadge(isoDate: string | null, loading: boolean): string {
+  if (loading) {
+    return 'Checking latest rates...';
+  }
+  if (!isoDate) {
+    return 'Rate updates unavailable';
+  }
+
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return 'Rate updates unavailable';
+  }
+
+  const now = new Date();
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  ).getTime();
+  const startOfParsed = new Date(
+    parsed.getFullYear(),
+    parsed.getMonth(),
+    parsed.getDate(),
+  ).getTime();
+  const diffDays = Math.round((startOfToday - startOfParsed) / 86400000);
+
+  if (diffDays === 0) {
+    return 'Rates updated today';
+  }
+  if (diffDays === 1) {
+    return 'Rates updated yesterday';
+  }
+
+  const formatted = parsed.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  return `Rates updated ${formatted}`;
+}
+
+function formatStatRate(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '—';
+  }
+  return `${value.toFixed(2)}%`;
+}
+
+export function HeroSection({
+  userName,
+  avatarChoice,
+  highlights,
+  loading,
+}: HeroSectionProps) {
+  const badgeText = formatUpdatedBadge(
+    highlights?.latestUpdatedAt ?? null,
+    loading,
+  );
+
+  const stats = [
+    {
+      label: 'Best FD',
+      value: formatStatRate(highlights?.bestFdRate),
+    },
+    {
+      label: 'Home loan',
+      value: formatStatRate(highlights?.lowestHomeLoanRate),
+    },
+    {
+      label: 'Cashback',
+      value: formatStatRate(highlights?.bestCashbackRate),
+    },
+  ];
+
+  return (
+    <section
+      aria-label="Welcome summary"
+      className="relative overflow-hidden rounded-[24px] bg-[#0f172a] p-6 text-white shadow-xl shadow-slate-900/10 sm:p-8 lg:p-10"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#2563eb]/25 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-sky-500/10 blur-3xl"
+      />
+
+      <div className="relative z-10 grid items-center gap-8 lg:grid-cols-[1.2fr_0.95fr]">
+        <div className="min-w-0">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-500/15 px-3.5 py-1 text-xs font-medium text-emerald-300">
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-full bg-emerald-400"
+            />
+            <span>{badgeText}</span>
+          </div>
+
+          <div className="mt-6 flex items-center gap-4 sm:gap-5">
+            <UserAvatar
+              choice={avatarChoice}
+              size="lg"
+              shape="rounded"
+              className="ring-2 ring-white/15 shadow-lg"
+            />
+            <div className="min-w-0 flex-1">
+              <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-white sm:text-4xl lg:text-[2.65rem]">
+                Welcome back,
+                <span
+                  title={userName}
+                  className="mt-0.5 block truncate text-[#60a5fa]"
+                >
+                  {userName}
+                </span>
+              </h1>
+            </div>
+          </div>
+
+          <p className="mt-5 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+            Compare today&apos;s best financial products and make every rupee
+            work harder for you.
+          </p>
+        </div>
+
+        <div className="min-w-0">
+          <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900/70 p-1.5 shadow-inner">
+            <img
+              src="/images/hero-calculator.jpg"
+              alt="Hand holding a smartphone displaying a calculator over financial documents"
+              loading="lazy"
+              className="h-44 w-full rounded-xl object-cover sm:h-48"
+            />
+          </div>
+
+          <div className="mt-3 grid grid-cols-3 gap-2.5 sm:gap-3">
+            {stats.map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3 backdrop-blur-sm"
+              >
+                <p className="text-xs font-medium text-slate-400">
+                  {stat.label}
+                </p>
+                {loading ? (
+                  <div
+                    aria-label={`Loading ${stat.label}`}
+                    className="mt-1.5 h-6 w-14 animate-pulse rounded bg-white/15"
+                  />
+                ) : (
+                  <p className="mt-1 text-base font-bold tabular-nums text-white sm:text-lg">
+                    {stat.value}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
