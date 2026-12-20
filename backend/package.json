@@ -11,6 +11,7 @@
     "seed": "ts-node -r tsconfig-paths/register src/database/seed.ts",
     "seed:fd": "ts-node -r tsconfig-paths/register src/database/seed-fd.ts",
     "seed:loans": "ts-node -r tsconfig-paths/register src/database/seed-loans.ts",
+    "seed:cards": "ts-node -r tsconfig-paths/register src/database/seed-cards.ts",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage"
