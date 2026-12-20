@@ -10,6 +10,10 @@ All home page photos are stored locally in `frontend/public/images/` (never hotl
 - `toolkit-cards.jpg` — Hand holding a payment card over a laptop. Photo by **rupixen** on [Unsplash](https://images.unsplash.com/photo-1563013544-824ae1b704d3) (Unsplash License).
 - `loan-vehicle.jpg` — Miniature blue car model. Photo via [Unsplash](https://images.unsplash.com/photo-1520575839349-52ff2532d910) (Unsplash License).
 - `loan-personal.jpg` — Signing loan paperwork on a desk. Photo via [Unsplash](https://images.unsplash.com/photo-1450101499163-c8848c66ca85) (Unsplash License).
+- `card-food.jpg` — Fine dining dish for Food & Dining category. Photo via [Unsplash](https://images.unsplash.com/photo-1414235077428-338989a2e8c0) (Unsplash License).
+- `card-fuel.jpg` — Fuel dispenser nozzles for Fuel category. Photo via [Unsplash](https://images.unsplash.com/photo-1748761751275-e55a2a29e1bf) (Unsplash License).
+- `card-shopping.jpg` — Boutique clothing store interior by **Clark Street Mercantile** on [Unsplash](https://images.unsplash.com/photo-1441986300917-64674bd600d8) (Unsplash License).
+- `card-travel.jpg` — Tropical beach ocean horizon for Travel category. Photo via [Unsplash](https://images.unsplash.com/photo-1507525428034-b723cf961d3e) (Unsplash License).
 
 ## Profile Avatars (`frontend/public/images/`)
 
