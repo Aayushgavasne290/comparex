@@ -3,6 +3,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { AdminPage } from './pages/AdminPage';
 import { AiAssistantPage } from './pages/AiAssistantPage';
+import { CardComparePage } from './pages/CardComparePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FdComparePage } from './pages/FdComparePage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -43,6 +44,15 @@ export function App() {
             element={
               <ProtectedRoute>
                 <LoanComparePage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/cards"
+            element={
+              <ProtectedRoute>
+                <CardComparePage />
               </ProtectedRoute>
             }
           />

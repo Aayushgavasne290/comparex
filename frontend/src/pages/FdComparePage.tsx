@@ -109,13 +109,9 @@ export function FdComparePage() {
             <Link to="/loans" className={topTabClass('LOANS')}>
               Loans &amp; EMI
             </Link>
-            <button
-              type="button"
-              onClick={() => setActiveTopTab('CARDS')}
-              className={topTabClass('CARDS')}
-            >
+            <Link to="/cards" className={topTabClass('CARDS')}>
               Credit Cards
-            </button>
+            </Link>
           </nav>
 
           <div className="flex items-center gap-3 py-2.5">
@@ -152,13 +148,9 @@ export function FdComparePage() {
           <Link to="/loans" className={topTabClass('LOANS')}>
             Loans &amp; EMI
           </Link>
-          <button
-            type="button"
-            onClick={() => setActiveTopTab('CARDS')}
-            className={topTabClass('CARDS')}
-          >
+          <Link to="/cards" className={topTabClass('CARDS')}>
             Credit Cards
-          </button>
+          </Link>
         </nav>
       </header>
 
