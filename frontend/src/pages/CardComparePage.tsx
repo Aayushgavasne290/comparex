@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CardMatchItem, compareCards } from '../api/cards';
+import { AiFaqSection, FaqItem } from '../components/AiFaqSection';
 import { CardBreakdownModal } from '../components/cards/CardBreakdownModal';
 import { CardPreviewBadge } from '../components/cards/CardPreviewBadge';
 import { CibilScoreGate } from '../components/CibilScoreGate';
@@ -117,6 +118,26 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
     if (cards.length === 0) return 1;
     return Math.max(...cards.map((card) => Math.max(card.netBenefit, 0)), 1);
   }, [cards]);
+
+  const cardFaqs: FaqItem[] = [
+    {
+      question: 'Why does net annual benefit subtract the annual fee?',
+      answer:
+        'A high-reward card with a ₹5,000 fee only beats a ₹1,000 fee card if your annual category spend generates enough extra rewards to cover the higher fee.',
+    },
+    {
+      question: `How does my CIBIL score (${cibilScore}) affect credit card eligibility?`,
+      answer:
+        cibilScore >= 750
+          ? 'With a 750+ CIBIL score, you typically qualify for premium cashback and travel cards across top Indian issuers.'
+          : 'Issuers usually prefer a 700–750+ CIBIL score for premium reward cards. Cards above your saved score are flagged so you can compare realistic options.',
+    },
+    {
+      question: 'How should I split my monthly spend across categories?',
+      answer:
+        'Enter your average monthly spends on Food, Fuel, Shopping, Travel, and Other so the matcher weights each card by where your money actually goes.',
+    },
+  ];
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:py-10">
@@ -459,6 +480,12 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
           in the backend.
         </div>
       )}
+
+      <AiFaqSection
+        contextSummary="Using your live comparison"
+        placeholder="Ask me about rewards, fuel benefits, or annual fees..."
+        faqs={cardFaqs}
+      />
 
       <CardBreakdownModal
         card={selectedCard}
