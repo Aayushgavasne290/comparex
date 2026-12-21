@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
+import { CompareXLogo } from '../components/ui/CompareXLogo';
 
 const PLANNED_CAPABILITIES = [
   {
@@ -32,10 +33,13 @@ export function AiAssistantPage() {
           />
 
           <div className="relative z-10">
-            <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-3.5 py-1 text-xs font-semibold text-blue-200">
-              <span className="h-2 w-2 rounded-full bg-blue-400" />
-              Open-Source AI · Coming Soon
-            </span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <CompareXLogo theme="dark" size="md" />
+              <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-3.5 py-1 text-xs font-semibold text-blue-200">
+                <span className="h-2 w-2 rounded-full bg-blue-400" />
+                Open-Source AI · Coming Soon
+              </span>
+            </div>
 
             <h1 className="mt-5 text-3xl font-bold tracking-tight text-white sm:text-4xl">
               CompareX AI Assistant
