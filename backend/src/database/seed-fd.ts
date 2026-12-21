@@ -120,7 +120,7 @@ async function seedFdProducts(): Promise<void> {
             interestRate: slab.regularRate,
             compoundingPerYear: 4,
             isActive: true,
-            lastVerified: new Date(),
+            lastVerified: null,
           }),
           fdRepo.create({
             bank,
@@ -130,7 +130,7 @@ async function seedFdProducts(): Promise<void> {
             interestRate: slab.seniorRate,
             compoundingPerYear: 4,
             isActive: true,
-            lastVerified: new Date(),
+            lastVerified: null,
           }),
         ]);
         inserted += 2;
