@@ -74,6 +74,7 @@ describe('HomeService', () => {
     expect(result.lowestHomeLoanRate).toBeNull();
     expect(result.bestCashbackRate).toBeNull();
     expect(result.latestUpdatedAt).toBe(newerDate.toISOString());
+    expect(result.latestVerifiedAt).toBeNull();
     expect(result.recentUpdates).toHaveLength(2);
     expect(result.recentUpdates[0]).toEqual({
       id: 'fd-fd-1',
@@ -96,6 +97,7 @@ describe('HomeService', () => {
       lowestHomeLoanRate: null,
       bestCashbackRate: null,
       latestUpdatedAt: null,
+      latestVerifiedAt: null,
       recentUpdates: [],
     });
   });
@@ -156,6 +158,7 @@ describe('HomeService', () => {
     expect(result.lowestHomeLoanRate).toBe(8.35);
     expect(result.bestCashbackRate).toBe(5);
     expect(result.latestUpdatedAt).toBe(t1.toISOString());
+    expect(result.latestVerifiedAt).toBeNull();
     expect(result.recentUpdates).toHaveLength(4);
     expect(result.recentUpdates.map((item) => item.id)).toEqual([
       'card-card-1',
@@ -163,5 +166,26 @@ describe('HomeService', () => {
       'loan-loan-2',
       'fd-fd-1',
     ]);
+  });
+
+  it('returns latestVerifiedAt only when a verified timestamp exists on product data', async () => {
+    const updatedDate = new Date('2026-12-21T10:00:00.000Z');
+    const verifiedDate = new Date('2026-12-20T09:30:00.000Z');
+
+    mockGetMany.mockResolvedValue([
+      {
+        id: 'fd-1',
+        category: CustomerCategory.REGULAR,
+        interestRate: 7.25,
+        lastUpdated: updatedDate,
+        lastVerified: verifiedDate,
+        bank: { id: 'b1', name: 'HDFC Bank', isActive: true },
+      },
+    ]);
+
+    mockDataSource.query.mockResolvedValue([{ exists: false }]);
+
+    const result = await service.getHighlights();
+    expect(result.latestVerifiedAt).toBe(verifiedDate.toISOString());
   });
 });
