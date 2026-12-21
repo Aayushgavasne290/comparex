@@ -126,11 +126,9 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
         'A high-reward card with a ₹5,000 fee only beats a ₹1,000 fee card if your annual category spend generates enough extra rewards to cover the higher fee.',
     },
     {
-      question: `How does my CIBIL score (${cibilScore}) affect credit card eligibility?`,
+      question: 'How does my CIBIL score affect credit card eligibility?',
       answer:
-        cibilScore >= 750
-          ? 'With a 750+ CIBIL score, you typically qualify for premium cashback and travel cards across top Indian issuers.'
-          : 'Issuers usually prefer a 700–750+ CIBIL score for premium reward cards. Cards above your saved score are flagged so you can compare realistic options.',
+        'Card issuers set a minimum CIBIL score for each card based on its tier and benefits. Cards whose minimum score requirement exceeds your saved CIBIL score are flagged so you can compare eligible options.',
     },
     {
       question: 'How should I split my monthly spend across categories?',
