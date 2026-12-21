@@ -74,9 +74,18 @@ export function LowerSection({ updates, loading }: LowerSectionProps) {
       className="grid gap-6 lg:grid-cols-[1.55fr_1fr]"
     >
       <div className="rounded-[20px] border border-slate-200/90 bg-white p-6 shadow-sm sm:p-8">
-        <h2 className="text-xl font-bold tracking-tight text-slate-900">
-          How CompareX works
-        </h2>
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white p-1 shadow-sm">
+            <img
+              src="/comparex-mark.png"
+              alt="CompareX logo"
+              className="h-full w-full object-contain"
+            />
+          </div>
+          <h2 className="text-xl font-bold tracking-tight text-slate-900">
+            How CompareX works
+          </h2>
+        </div>
 
         <div className="mt-7 grid gap-6 sm:grid-cols-3">
           {STEPS.map((step) => (
