@@ -8,17 +8,20 @@ interface HeroSectionProps {
   loading: boolean;
 }
 
-function formatUpdatedBadge(isoDate: string | null, loading: boolean): string {
+function formatUpdatedBadge(
+  verifiedIsoDate: string | null | undefined,
+  loading: boolean,
+): string {
   if (loading) {
     return 'Checking latest rates...';
   }
-  if (!isoDate) {
-    return 'Rate updates unavailable';
+  if (!verifiedIsoDate) {
+    return 'Sample data';
   }
 
-  const parsed = new Date(isoDate);
+  const parsed = new Date(verifiedIsoDate);
   if (Number.isNaN(parsed.getTime())) {
-    return 'Rate updates unavailable';
+    return 'Sample data';
   }
 
   const now = new Date();
@@ -35,10 +38,10 @@ function formatUpdatedBadge(isoDate: string | null, loading: boolean): string {
   const diffDays = Math.round((startOfToday - startOfParsed) / 86400000);
 
   if (diffDays === 0) {
-    return 'Rates updated today';
+    return 'Rates verified today';
   }
   if (diffDays === 1) {
-    return 'Rates updated yesterday';
+    return 'Rates verified yesterday';
   }
 
   const formatted = parsed.toLocaleDateString('en-IN', {
@@ -46,7 +49,7 @@ function formatUpdatedBadge(isoDate: string | null, loading: boolean): string {
     month: 'short',
     year: 'numeric',
   });
-  return `Rates updated ${formatted}`;
+  return `Rates verified ${formatted}`;
 }
 
 function formatStatRate(value: number | null | undefined): string {
@@ -63,7 +66,7 @@ export function HeroSection({
   loading,
 }: HeroSectionProps) {
   const badgeText = formatUpdatedBadge(
-    highlights?.latestUpdatedAt ?? null,
+    highlights?.latestVerifiedAt ?? null,
     loading,
   );
 
