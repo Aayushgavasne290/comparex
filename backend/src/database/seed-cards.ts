@@ -127,7 +127,6 @@ async function seedCards(): Promise<void> {
     );
 
     let inserted = 0;
-    const now = new Date();
 
     for (const item of SEED_CARDS) {
       let bank = await bankRepo.findOne({ where: { name: item.bankName } });
@@ -163,7 +162,7 @@ async function seedCards(): Promise<void> {
             minCibilScore: item.minCibilScore,
             officialUrl: item.officialUrl,
             isActive: true,
-            lastVerified: now,
+            lastVerified: null,
           }),
         );
         inserted += 1;

@@ -17,13 +17,28 @@ export interface HomeHighlightsResponse {
   lowestHomeLoanRate: number | null;
   bestCashbackRate: number | null;
   latestUpdatedAt: string | null;
+  latestVerifiedAt: string | null;
   recentUpdates: HomeRateUpdateItem[];
 }
 
 interface TableSummaryResult {
   rate: number | null;
   latestUpdatedAt: Date | null;
+  latestVerifiedAt: Date | null;
   updates: HomeRateUpdateItem[];
+}
+
+function parseOptionalDate(value: string | Date | null | undefined): Date | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function pickLatestDate(dates: Array<Date | null | undefined>): Date | null {
+  const valid = dates
+    .filter((value): value is Date => value instanceof Date && !Number.isNaN(value.getTime()));
+  if (valid.length === 0) return null;
+  return new Date(Math.max(...valid.map((d) => d.getTime())));
 }
 
 @Injectable()
@@ -39,18 +54,23 @@ export class HomeService {
     const loanSummary = await this.getOptionalLoanSummary();
     const cardSummary = await this.getOptionalCardSummary();
 
-    const timestamps = [
+    const latestUpdatedDate = pickLatestDate([
       fdSummary.latestUpdatedAt,
       loanSummary.latestUpdatedAt,
       cardSummary.latestUpdatedAt,
-    ].filter((value): value is Date => value !== null);
+    ]);
+    const latestUpdatedAt = latestUpdatedDate
+      ? latestUpdatedDate.toISOString()
+      : null;
 
-    const latestUpdatedAt =
-      timestamps.length > 0
-        ? new Date(
-            Math.max(...timestamps.map((date) => date.getTime())),
-          ).toISOString()
-        : null;
+    const latestVerifiedDate = pickLatestDate([
+      fdSummary.latestVerifiedAt,
+      loanSummary.latestVerifiedAt,
+      cardSummary.latestVerifiedAt,
+    ]);
+    const latestVerifiedAt = latestVerifiedDate
+      ? latestVerifiedDate.toISOString()
+      : null;
 
     const recentUpdates = [
       ...fdSummary.updates,
@@ -68,6 +88,7 @@ export class HomeService {
       lowestHomeLoanRate: loanSummary.rate,
       bestCashbackRate: cardSummary.rate,
       latestUpdatedAt,
+      latestVerifiedAt,
       recentUpdates,
     };
   }
@@ -83,11 +104,17 @@ export class HomeService {
       .getMany();
 
     if (rows.length === 0) {
-      return { rate: null, latestUpdatedAt: null, updates: [] };
+      return {
+        rate: null,
+        latestUpdatedAt: null,
+        latestVerifiedAt: null,
+        updates: [],
+      };
     }
 
     let bestRate = rows[0].interestRate;
     let latestUpdatedAt = rows[0].lastUpdated;
+    let latestVerifiedAt = parseOptionalDate(rows[0].lastVerified);
     const seenBanks = new Set<string>();
     const updates: HomeRateUpdateItem[] = [];
 
@@ -97,6 +124,10 @@ export class HomeService {
       }
       if (row.lastUpdated > latestUpdatedAt) {
         latestUpdatedAt = row.lastUpdated;
+      }
+      const rowVerified = parseOptionalDate(row.lastVerified);
+      if (rowVerified && (!latestVerifiedAt || rowVerified > latestVerifiedAt)) {
+        latestVerifiedAt = rowVerified;
       }
       if (!seenBanks.has(row.bank.id) && updates.length < 4) {
         seenBanks.add(row.bank.id);
@@ -114,6 +145,7 @@ export class HomeService {
     return {
       rate: Number(bestRate.toFixed(2)),
       latestUpdatedAt,
+      latestVerifiedAt,
       updates,
     };
   }
@@ -133,12 +165,17 @@ export class HomeService {
   private async getOptionalLoanSummary(): Promise<TableSummaryResult> {
     const exists = await this.tableExists('loan_products');
     if (!exists) {
-      return { rate: null, latestUpdatedAt: null, updates: [] };
+      return {
+        rate: null,
+        latestUpdatedAt: null,
+        latestVerifiedAt: null,
+        updates: [],
+      };
     }
 
     try {
       const rows = (await this.dataSource.query(
-        `SELECT lp.id, b.name AS bank_name, lp.interest_rate, lp.last_updated
+        `SELECT lp.id, b.name AS bank_name, lp.interest_rate, lp.last_updated, lp.last_verified
          FROM loan_products lp
          INNER JOIN banks b ON b.id = lp.bank_id
          WHERE lp.is_active = true
@@ -150,10 +187,16 @@ export class HomeService {
         bank_name: string;
         interest_rate: number;
         last_updated: string | Date;
+        last_verified?: string | Date | null;
       }>;
 
       if (rows.length === 0) {
-        return { rate: null, latestUpdatedAt: null, updates: [] };
+        return {
+          rate: null,
+          latestUpdatedAt: null,
+          latestVerifiedAt: null,
+          updates: [],
+        };
       }
 
       const lowestRate = Math.min(
@@ -161,6 +204,9 @@ export class HomeService {
       );
       const latestDate = new Date(
         Math.max(...rows.map((row) => new Date(row.last_updated).getTime())),
+      );
+      const latestVerifiedAt = pickLatestDate(
+        rows.map((row) => parseOptionalDate(row.last_verified)),
       );
 
       const seenBanks = new Set<string>();
@@ -181,22 +227,33 @@ export class HomeService {
       return {
         rate: Number(lowestRate.toFixed(2)),
         latestUpdatedAt: latestDate,
+        latestVerifiedAt,
         updates,
       };
     } catch {
-      return { rate: null, latestUpdatedAt: null, updates: [] };
+      return {
+        rate: null,
+        latestUpdatedAt: null,
+        latestVerifiedAt: null,
+        updates: [],
+      };
     }
   }
 
   private async getOptionalCardSummary(): Promise<TableSummaryResult> {
     const exists = await this.tableExists('credit_cards');
     if (!exists) {
-      return { rate: null, latestUpdatedAt: null, updates: [] };
+      return {
+        rate: null,
+        latestUpdatedAt: null,
+        latestVerifiedAt: null,
+        updates: [],
+      };
     }
 
     try {
       const rows = (await this.dataSource.query(
-        `SELECT cc.id, b.name AS bank_name, cc.max_cashback_rate, cc.last_updated
+        `SELECT cc.id, b.name AS bank_name, cc.max_cashback_rate, cc.last_updated, cc.last_verified
          FROM credit_cards cc
          INNER JOIN banks b ON b.id = cc.bank_id
          WHERE cc.is_active = true AND b.is_active = true
@@ -206,10 +263,16 @@ export class HomeService {
         bank_name: string;
         max_cashback_rate: number;
         last_updated: string | Date;
+        last_verified?: string | Date | null;
       }>;
 
       if (rows.length === 0) {
-        return { rate: null, latestUpdatedAt: null, updates: [] };
+        return {
+          rate: null,
+          latestUpdatedAt: null,
+          latestVerifiedAt: null,
+          updates: [],
+        };
       }
 
       const bestCashback = Math.max(
@@ -217,6 +280,9 @@ export class HomeService {
       );
       const latestDate = new Date(
         Math.max(...rows.map((row) => new Date(row.last_updated).getTime())),
+      );
+      const latestVerifiedAt = pickLatestDate(
+        rows.map((row) => parseOptionalDate(row.last_verified)),
       );
 
       const seenBanks = new Set<string>();
@@ -237,10 +303,16 @@ export class HomeService {
       return {
         rate: Number(bestCashback.toFixed(2)),
         latestUpdatedAt: latestDate,
+        latestVerifiedAt,
         updates,
       };
     } catch {
-      return { rate: null, latestUpdatedAt: null, updates: [] };
+      return {
+        rate: null,
+        latestUpdatedAt: null,
+        latestVerifiedAt: null,
+        updates: [],
+      };
     }
   }
 }

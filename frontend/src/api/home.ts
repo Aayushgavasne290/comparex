@@ -14,6 +14,7 @@ export interface HomeHighlights {
   lowestHomeLoanRate: number | null;
   bestCashbackRate: number | null;
   latestUpdatedAt: string | null;
+  latestVerifiedAt?: string | null;
   recentUpdates: HomeRateUpdateItem[];
 }
 

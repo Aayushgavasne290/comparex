@@ -23,13 +23,36 @@ export interface BankFdInstitution {
   slabs: FdRateSlab[];
 }
 
+export const DICGC_COVERAGE_LIMIT = 500000;
+
 export interface CalculatedFdOffer {
   institution: BankFdInstitution;
+  rank: number;
   rate: number;
   slabLabel: string;
   principal: number;
   maturityAmount: number;
   interestEarned: number;
+  isDicgcCovered: boolean;
+  dicgcCoveredAmount: number;
+  dicgcAmountAboveLimit: number;
+}
+
+export interface FdSplitAllocation {
+  institution: BankFdInstitution;
+  rate: number;
+  slabLabel: string;
+  allocatedPrincipal: number;
+  projectedMaturity: number;
+  projectedInterest: number;
+}
+
+export interface FdSplitSuggestion {
+  allocations: FdSplitAllocation[];
+  totalAllocatedPrincipal: number;
+  totalProjectedMaturity: number;
+  unallocatedPrincipal: number;
+  exceedsAvailableCapacity: boolean;
 }
 
 export const BANK_FD_INSTITUTIONS: BankFdInstitution[] = [
@@ -359,6 +382,18 @@ export function formatInr(amount: number): string {
   }).format(Math.round(amount));
 }
 
+function getCompoundingFactor(
+  annualRatePercent: number,
+  durationMonths: number,
+  compoundingPerYear: number,
+): number {
+  const years = durationMonths / 12;
+  return Math.pow(
+    1 + annualRatePercent / (100 * compoundingPerYear),
+    compoundingPerYear * years,
+  );
+}
+
 export function calculateFdOffers(params: {
   principal: number;
   durationMonths: number;
@@ -370,8 +405,7 @@ export function calculateFdOffers(params: {
     return [];
   }
 
-  const years = durationMonths / 12;
-  const offers: CalculatedFdOffer[] = [];
+  const offers: Array<Omit<CalculatedFdOffer, 'rank'>> = [];
 
   for (const institution of BANK_FD_INSTITUTIONS) {
     if (typeFilter !== 'ALL' && institution.type !== typeFilter) {
@@ -386,10 +420,21 @@ export function calculateFdOffers(params: {
     }
 
     const rate = category === 'SENIOR' ? slab.seniorRate : slab.regularRate;
-    const n = institution.compoundingPerYear;
-    const maturityAmount =
-      principal * Math.pow(1 + rate / (100 * n), n * years);
+    const factor = getCompoundingFactor(
+      rate,
+      durationMonths,
+      institution.compoundingPerYear,
+    );
+    const maturityAmount = principal * factor;
     const interestEarned = maturityAmount - principal;
+    const roundedMaturity = Math.round(maturityAmount);
+    const isDicgcCovered = institution.type !== 'NBFC';
+    const dicgcCoveredAmount = isDicgcCovered
+      ? Math.min(roundedMaturity, DICGC_COVERAGE_LIMIT)
+      : 0;
+    const dicgcAmountAboveLimit = isDicgcCovered
+      ? Math.max(0, roundedMaturity - DICGC_COVERAGE_LIMIT)
+      : 0;
 
     offers.push({
       institution,
@@ -398,13 +443,127 @@ export function calculateFdOffers(params: {
       principal,
       maturityAmount,
       interestEarned,
+      isDicgcCovered,
+      dicgcCoveredAmount,
+      dicgcAmountAboveLimit,
     });
   }
 
-  return offers.sort((a, b) => {
+  const sorted = offers.sort((a, b) => {
+    const roundedDiff =
+      Math.round(b.maturityAmount) - Math.round(a.maturityAmount);
+    if (roundedDiff !== 0) {
+      return roundedDiff;
+    }
     if (b.maturityAmount !== a.maturityAmount) {
       return b.maturityAmount - a.maturityAmount;
     }
     return b.rate - a.rate;
   });
+
+  // Standard competition ranking: identical maturity values share the same rank.
+  let currentRank = 1;
+  let prevRoundedMaturity: number | null = null;
+
+  return sorted.map((offer, index) => {
+    const roundedMaturity = Math.round(offer.maturityAmount);
+    if (
+      prevRoundedMaturity !== null &&
+      roundedMaturity !== prevRoundedMaturity
+    ) {
+      currentRank = index + 1;
+    }
+    prevRoundedMaturity = roundedMaturity;
+
+    return {
+      ...offer,
+      rank: currentRank,
+    };
+  });
+}
+
+export function calculateFdSplitSuggestion(params: {
+  principal: number;
+  durationMonths: number;
+  category: CustomerCategory;
+  typeFilter: InstitutionType | 'ALL';
+}): FdSplitSuggestion {
+  const { principal, durationMonths, category, typeFilter } = params;
+  const roundedPrincipal = Math.max(0, Math.round(principal));
+
+  if (roundedPrincipal <= 0 || durationMonths <= 0) {
+    return {
+      allocations: [],
+      totalAllocatedPrincipal: 0,
+      totalProjectedMaturity: 0,
+      unallocatedPrincipal: roundedPrincipal,
+      exceedsAvailableCapacity: false,
+    };
+  }
+
+  // Only DICGC-insured banks count toward insured split allocations.
+  const bankFilter: InstitutionType | 'ALL' =
+    typeFilter === 'NBFC' ? 'ALL' : typeFilter;
+
+  const eligibleBankOffers = calculateFdOffers({
+    principal: DICGC_COVERAGE_LIMIT,
+    durationMonths,
+    category,
+    typeFilter: bankFilter,
+  }).filter((offer) => offer.isDicgcCovered);
+
+  let remainingPrincipal = roundedPrincipal;
+  const allocations: FdSplitAllocation[] = [];
+
+  for (const offer of eligibleBankOffers) {
+    if (remainingPrincipal <= 0) break;
+
+    const factor = getCompoundingFactor(
+      offer.rate,
+      durationMonths,
+      offer.institution.compoundingPerYear,
+    );
+    const maxSafePrincipal = Math.floor(DICGC_COVERAGE_LIMIT / factor);
+    if (maxSafePrincipal <= 0) continue;
+
+    let allocatedPrincipal = Math.min(remainingPrincipal, maxSafePrincipal);
+    let projectedMaturity = allocatedPrincipal * factor;
+
+    // Keep rounded display maturity strictly within ₹5,00,000.
+    if (
+      Math.round(projectedMaturity) > DICGC_COVERAGE_LIMIT &&
+      allocatedPrincipal > 1
+    ) {
+      allocatedPrincipal -= 1;
+      projectedMaturity = allocatedPrincipal * factor;
+    }
+
+    allocations.push({
+      institution: offer.institution,
+      rate: offer.rate,
+      slabLabel: offer.slabLabel,
+      allocatedPrincipal,
+      projectedMaturity,
+      projectedInterest: projectedMaturity - allocatedPrincipal,
+    });
+
+    remainingPrincipal -= allocatedPrincipal;
+  }
+
+  const totalAllocatedPrincipal = allocations.reduce(
+    (sum, item) => sum + item.allocatedPrincipal,
+    0,
+  );
+  const totalProjectedMaturity = allocations.reduce(
+    (sum, item) => sum + item.projectedMaturity,
+    0,
+  );
+
+  return {
+    allocations,
+    totalAllocatedPrincipal,
+    totalProjectedMaturity,
+    unallocatedPrincipal: Math.max(0, remainingPrincipal),
+    exceedsAvailableCapacity: remainingPrincipal > 0,
+  };
 }

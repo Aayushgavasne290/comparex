@@ -128,11 +128,9 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
         'A lender with a slightly lower interest rate can still cost more overall if it charges a higher processing fee. Total borrowing cost adds principal, lifetime interest, and processing fee together.',
     },
     {
-      question: `How does my CIBIL score (${cibilScore}) affect loan approval and rates?`,
+      question: 'How does my CIBIL score affect loan approval and rates?',
       answer:
-        cibilScore >= 750
-          ? 'With a 750+ CIBIL score, you typically qualify for the lowest advertised interest slabs and faster underwriting across major banks.'
-          : 'Lenders use CIBIL score thresholds (usually 700–750+) for their lowest slabs. Scores below a lender threshold are flagged so you can compare realistic options.',
+        'Lenders set a minimum CIBIL score threshold for each loan product. Meeting or exceeding that requirement improves approval chances and access to lower interest slabs, while offers above your saved score are flagged in the table.',
     },
     {
       question: 'How does changing repayment tenure affect EMI vs total interest?',

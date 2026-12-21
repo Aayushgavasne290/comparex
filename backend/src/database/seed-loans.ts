@@ -77,7 +77,6 @@ async function seedLoans(): Promise<void> {
     }
 
     let inserted = 0;
-    const now = new Date();
     for (const row of SEED_LOANS) {
       const bank = bankMap.get(row.bankName);
       if (!bank) continue;
@@ -99,7 +98,7 @@ async function seedLoans(): Promise<void> {
             processingFeeFixed: row.processingFeeFixed,
             minCibilScore: row.minCibilScore,
             isActive: true,
-            lastVerified: now,
+            lastVerified: null,
           }),
         );
         inserted += 1;

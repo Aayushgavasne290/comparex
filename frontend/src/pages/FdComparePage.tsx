@@ -10,7 +10,9 @@ import {
   BANK_FD_INSTITUTIONS,
   CalculatedFdOffer,
   calculateFdOffers,
+  calculateFdSplitSuggestion,
   CustomerCategory,
+  DICGC_COVERAGE_LIMIT,
   DurationUnit,
   formatInr,
   INSTITUTION_TYPE_LABELS,
@@ -76,6 +78,24 @@ export function FdComparePage() {
   const bestOffer = offers[0] ?? null;
   const maxInterest = bestOffer ? Math.max(bestOffer.interestEarned, 1) : 1;
 
+  const hasMaturityAboveLimit = useMemo(
+    () =>
+      offers.some(
+        (offer) => Math.round(offer.maturityAmount) > DICGC_COVERAGE_LIMIT,
+      ),
+    [offers],
+  );
+
+  const splitSuggestion = useMemo(() => {
+    if (!hasMaturityAboveLimit) return null;
+    return calculateFdSplitSuggestion({
+      principal,
+      durationMonths,
+      category,
+      typeFilter,
+    });
+  }, [hasMaturityAboveLimit, principal, durationMonths, category, typeFilter]);
+
   const topTabClass = (tab: TopTab) =>
     `px-4 py-4 text-sm font-medium transition border-b-2 whitespace-nowrap ${
       activeTopTab === tab
@@ -87,7 +107,7 @@ export function FdComparePage() {
     <div className="min-h-screen bg-[#f8fafc] text-slate-900">
       {/* Top Public Comparison Navbar */}
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex max-w-[1340px] items-center justify-between gap-4 px-4 sm:px-6">
           <Link
             to={user ? '/dashboard' : '/login'}
             className="flex items-center py-2.5"
@@ -154,7 +174,7 @@ export function FdComparePage() {
         </nav>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
+      <main className="mx-auto max-w-[1340px] px-4 py-8 sm:px-6 lg:py-10">
         {activeTopTab !== 'FD' ? (
           <Card className="mx-auto max-w-2xl p-8 text-center">
             <p className="text-xs font-bold uppercase tracking-wider text-[#0b4ef6]">
@@ -196,9 +216,9 @@ export function FdComparePage() {
             </div>
 
             {/* Main 2-Column Layout */}
-            <div className="grid items-start gap-6 lg:grid-cols-[330px_minmax(0,1fr)]">
+            <div className="grid items-start gap-5 lg:grid-cols-[305px_minmax(0,1fr)]">
               {/* Left Deposit Input Card */}
-              <Card className="min-w-0 overflow-hidden p-6 lg:sticky lg:top-24">
+              <Card className="min-w-0 overflow-hidden p-5 lg:sticky lg:top-24">
                 <h2 className="text-base font-bold text-slate-900">
                   Your deposit
                 </h2>
@@ -331,6 +351,24 @@ export function FdComparePage() {
                           <h2 className="mt-1 truncate text-lg font-bold text-slate-900">
                             {bestOffer.institution.name}
                           </h2>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                            {bestOffer.isDicgcCovered ? (
+                              <span
+                                className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold tabular-nums ${
+                                  bestOffer.dicgcAmountAboveLimit > 0
+                                    ? 'bg-amber-50 text-amber-800'
+                                    : 'bg-emerald-50 text-emerald-700'
+                                }`}
+                              >
+                                DICGC covered: {formatInr(bestOffer.dicgcCoveredAmount)}{' '}
+                                · Above limit: {formatInr(bestOffer.dicgcAmountAboveLimit)}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 font-semibold text-rose-700">
+                                Not covered by DICGC
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
@@ -345,6 +383,142 @@ export function FdComparePage() {
                   </div>
                 )}
 
+                {/* DICGC Safety Check & Multi-Bank Split Suggestion */}
+                {offers.length > 0 && (
+                  <Card className="overflow-hidden p-5 sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#0b4ef6]">
+                          FD Safety Check
+                        </p>
+                        <h2 className="mt-0.5 text-base font-bold text-slate-900">
+                          DICGC Deposit Insurance (Up to {formatInr(DICGC_COVERAGE_LIMIT)} per bank)
+                        </h2>
+                      </div>
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                          hasMaturityAboveLimit
+                            ? 'bg-amber-50 text-amber-800'
+                            : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        {hasMaturityAboveLimit
+                          ? 'Maturity exceeds ₹5,00,000'
+                          : 'Banks within ₹5,00,000 limit'}
+                      </span>
+                    </div>
+
+                    <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                      DICGC insures up to {formatInr(DICGC_COVERAGE_LIMIT)} per depositor per bank
+                      (principal + interest combined). NBFC FDs are{' '}
+                      <span className="font-semibold text-rose-700">
+                        not covered by DICGC
+                      </span>
+                      .
+                    </p>
+
+                    <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/60 px-3.5 py-2.5 text-xs text-slate-700">
+                      <span className="font-semibold text-slate-900">Note:</span>{' '}
+                      Other deposits held at the same bank (savings, recurring, or
+                      existing FDs in the same ownership capacity) count toward the
+                      same {formatInr(DICGC_COVERAGE_LIMIT)} limit.
+                    </div>
+
+                    {splitSuggestion && splitSuggestion.allocations.length > 0 && (
+                      <div className="mt-4 rounded-xl border border-amber-200/80 bg-amber-50/40 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-bold text-slate-900">
+                            {splitSuggestion.allocations.length >= 2
+                              ? `Suggested split across ${splitSuggestion.allocations.length} DICGC-insured banks`
+                              : 'Suggested safe DICGC bank placement'}
+                          </h3>
+                          <span className="text-xs font-semibold text-amber-800">
+                            Each maturity stays within {formatInr(DICGC_COVERAGE_LIMIT)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-600">
+                          {splitSuggestion.allocations.length >= 2
+                            ? `Spread ${formatInr(splitSuggestion.totalAllocatedPrincipal)} across the top DICGC-insured banks below so both principal and interest remain under ₹5,00,000 per bank.`
+                            : 'While the NBFC maturity exceeds ₹5,00,000 and is not covered by DICGC, placing this deposit in 1 top DICGC-insured bank keeps its maturity within the ₹5,00,000 limit.'}
+                        </p>
+
+                        <div className="mt-3 space-y-2.5">
+                          {splitSuggestion.allocations.map((item, idx) => (
+                            <div
+                              key={item.institution.id}
+                              className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <span className="text-xs font-bold text-slate-400">
+                                  #{idx + 1}
+                                </span>
+                                <BankLogo
+                                  src={item.institution.logoPath}
+                                  name={item.institution.name}
+                                  size="sm"
+                                />
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-bold text-slate-900">
+                                    {item.institution.name}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500">
+                                    {item.rate.toFixed(2)}% p.a. · {item.slabLabel}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums sm:justify-end">
+                                <div>
+                                  <span className="text-slate-400">Deposit: </span>
+                                  <span className="font-bold text-slate-900">
+                                    {formatInr(item.allocatedPrincipal)}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="text-slate-400">Maturity: </span>
+                                  <span className="font-bold text-emerald-700">
+                                    {formatInr(item.projectedMaturity)}
+                                  </span>
+                                </div>
+                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                  100% Covered
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-amber-200/70 pt-2.5 text-xs">
+                          <span className="font-semibold text-slate-700">
+                            Covered across {splitSuggestion.allocations.length}{' '}
+                            bank{splitSuggestion.allocations.length === 1 ? '' : 's'}:{' '}
+                            <span className="tabular-nums text-slate-900">
+                              {formatInr(splitSuggestion.totalAllocatedPrincipal)}
+                            </span>
+                          </span>
+                          <span className="font-bold tabular-nums text-emerald-700">
+                            Combined maturity:{' '}
+                            {formatInr(splitSuggestion.totalProjectedMaturity)}
+                          </span>
+                        </div>
+
+                        {splitSuggestion.exceedsAvailableCapacity && (
+                          <p className="mt-2 rounded-lg bg-amber-100/70 px-3 py-2 text-xs text-amber-900">
+                            Remaining{' '}
+                            <span className="font-bold tabular-nums">
+                              {formatInr(splitSuggestion.unallocatedPrincipal)}
+                            </span>{' '}
+                            exceeds the ₹5,00,000-per-bank maturity cap of the{' '}
+                            {splitSuggestion.allocations.length} DICGC-insured banks
+                            in this filter. Consider spreading the remainder across
+                            additional banks or separate family/joint accounts.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </Card>
+                )}
+
                 {/* Interest Earned Horizontal Bar Comparison */}
                 <Card className="overflow-hidden p-6">
                   <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
@@ -357,12 +531,12 @@ export function FdComparePage() {
                   </div>
 
                   <div className="space-y-3.5">
-                    {offers.map((offer, index) => {
+                    {offers.map((offer) => {
                       const widthPercent = Math.max(
                         12,
                         Math.round((offer.interestEarned / maxInterest) * 100),
                       );
-                      const isBest = index === 0;
+                      const isBest = offer.rank === 1;
 
                       return (
                         <div
@@ -400,7 +574,7 @@ export function FdComparePage() {
 
                 {/* Side-by-Side Comparison Table */}
                 <Card className="overflow-hidden">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-6 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
                     <h2 className="text-base font-bold text-slate-900">
                       Side-by-side results ({offers.length})
                     </h2>
@@ -410,82 +584,110 @@ export function FdComparePage() {
                   </div>
 
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[680px] text-left">
+                    <table className="w-full min-w-[660px] text-left">
                       <thead>
                         <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                          <th className="px-6 py-3">Rank &amp; Bank</th>
-                          <th className="px-4 py-3">Type / Safety</th>
-                          <th className="px-4 py-3">Rate</th>
-                          <th className="px-4 py-3">Maturity Amount</th>
-                          <th className="px-4 py-3">Interest Earned</th>
-                          <th className="px-6 py-3 text-right">Slab &amp; Details</th>
+                          <th className="py-2.5 pl-4 pr-2.5">Rank &amp; Bank</th>
+                          <th className="px-2.5 py-2.5">Rate</th>
+                          <th className="px-2.5 py-2.5">Maturity Amount</th>
+                          <th className="px-2.5 py-2.5">DICGC Coverage</th>
+                          <th className="py-2.5 pl-2.5 pr-4 text-right">Slab &amp; Details</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-sm">
-                        {offers.map((offer, index) => (
+                        {offers.map((offer) => (
                           <tr
                             key={offer.institution.id}
                             className="transition hover:bg-slate-50/80"
                           >
-                            <td className="px-6 py-3.5">
-                              <div className="flex items-center gap-3">
+                            <td className="py-3 pl-4 pr-2.5">
+                              <div className="flex items-center gap-2">
                                 <span
-                                  className={`w-6 text-xs font-bold ${
-                                    index === 0
+                                  className={`w-5 shrink-0 text-xs font-bold ${
+                                    offer.rank === 1
                                       ? 'text-emerald-700'
                                       : 'text-slate-400'
                                   }`}
                                 >
-                                  #{index + 1}
+                                  #{offer.rank}
                                 </span>
                                 <BankLogo
                                   src={offer.institution.logoPath}
                                   name={offer.institution.name}
                                   size="sm"
                                 />
-                                <div>
-                                  <p className="font-semibold text-slate-900">
+                                <div className="min-w-[145px] sm:min-w-0">
+                                  <p className="font-semibold leading-snug text-slate-900">
                                     {offer.institution.name}
                                   </p>
-                                  <p className="text-[11px] text-slate-400">
-                                    {INSTITUTION_TYPE_LABELS[offer.institution.type]}
-                                  </p>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[11px]">
+                                    <span className="text-slate-400">
+                                      {INSTITUTION_TYPE_LABELS[offer.institution.type]}
+                                    </span>
+                                    <span className="text-slate-300">·</span>
+                                    <span
+                                      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                        offer.institution.type === 'NBFC'
+                                          ? 'bg-blue-50 text-[#0b4ef6]'
+                                          : 'bg-slate-100 text-slate-600'
+                                      }`}
+                                    >
+                                      {offer.institution.ratingLabel}
+                                    </span>
+                                  </div>
                                 </div>
                               </div>
                             </td>
 
-                            <td className="px-4 py-3.5">
-                              <span
-                                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                                  offer.institution.type === 'NBFC'
-                                    ? 'bg-blue-50 text-[#0b4ef6]'
-                                    : 'bg-slate-100 text-slate-600'
-                                }`}
-                              >
-                                {offer.institution.ratingLabel}
-                              </span>
-                            </td>
-
-                            <td className="whitespace-nowrap px-4 py-3.5 font-bold tabular-nums text-emerald-700">
+                            <td className="whitespace-nowrap px-2.5 py-3 font-bold tabular-nums text-emerald-700">
                               {offer.rate.toFixed(2)}%
                             </td>
 
-                            <td className="whitespace-nowrap px-4 py-3.5 font-bold tabular-nums text-slate-900">
-                              {formatInr(offer.maturityAmount)}
+                            <td className="whitespace-nowrap px-2.5 py-3">
+                              <p className="font-bold tabular-nums text-slate-900">
+                                {formatInr(offer.maturityAmount)}
+                              </p>
+                              <p className="mt-0.5 text-[11px] font-medium tabular-nums text-slate-500">
+                                +{formatInr(offer.interestEarned)} interest
+                              </p>
                             </td>
 
-                            <td className="whitespace-nowrap px-4 py-3.5 font-medium tabular-nums text-slate-600">
-                              {formatInr(offer.interestEarned)}
+                            <td className="px-2.5 py-3">
+                              {offer.isDicgcCovered ? (
+                                <div className="space-y-0.5 whitespace-nowrap text-xs tabular-nums">
+                                  <p className="font-semibold text-emerald-700">
+                                    Covered: {formatInr(offer.dicgcCoveredAmount)}
+                                  </p>
+                                  <p
+                                    className={
+                                      offer.dicgcAmountAboveLimit > 0
+                                        ? 'font-semibold text-amber-700'
+                                        : 'text-slate-400'
+                                    }
+                                  >
+                                    Above limit: {formatInr(offer.dicgcAmountAboveLimit)}
+                                  </p>
+                                </div>
+                              ) : (
+                                <span className="inline-flex whitespace-nowrap rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                                  Not covered by DICGC
+                                </span>
+                              )}
                             </td>
 
-                            <td className="px-6 py-3.5 text-right">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedOffer(offer)}
-                                className="text-xs font-semibold text-[#0b4ef6] hover:underline"
-                              >
-                                {offer.slabLabel} · Breakdown
-                              </button>
+                            <td className="py-3 pl-2.5 pr-4 text-right">
+                              <div className="flex flex-col items-end gap-0.5">
+                                <span className="whitespace-nowrap text-xs font-medium text-slate-500">
+                                  {offer.slabLabel}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedOffer(offer)}
+                                  className="whitespace-nowrap text-xs font-semibold text-[#0b4ef6] hover:underline"
+                                >
+                                  Breakdown
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -582,6 +784,44 @@ export function FdComparePage() {
                   {formatInr(selectedOffer.maturityAmount)}
                 </dd>
               </div>
+              {selectedOffer.isDicgcCovered ? (
+                <>
+                  <div className="flex items-start justify-between gap-4">
+                    <dt className="shrink-0 text-slate-500">
+                      DICGC covered (up to ₹5L)
+                    </dt>
+                    <dd className="min-w-0 break-all text-right font-semibold tabular-nums text-emerald-700">
+                      {formatInr(selectedOffer.dicgcCoveredAmount)}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-4">
+                    <dt className="shrink-0 text-slate-500">
+                      Amount above DICGC limit
+                    </dt>
+                    <dd
+                      className={`min-w-0 break-all text-right font-semibold tabular-nums ${
+                        selectedOffer.dicgcAmountAboveLimit > 0
+                          ? 'text-amber-700'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      {formatInr(selectedOffer.dicgcAmountAboveLimit)}
+                    </dd>
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="shrink-0 text-slate-500">DICGC insurance</dt>
+                  <dd className="text-right font-semibold text-rose-700">
+                    Not covered by DICGC
+                  </dd>
+                </div>
+              )}
+              <p className="border-t border-slate-200/80 pt-2.5 text-[11px] leading-relaxed text-slate-500">
+                DICGC covers up to ₹5,00,000 per depositor per bank (principal +
+                interest). Other deposits held at the same bank count toward the
+                same limit.
+              </p>
             </dl>
 
             <div className="mt-5 flex gap-3">
