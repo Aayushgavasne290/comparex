@@ -27,6 +27,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [accessRole, setAccessRole] = useState<UserRole>('USER');
+  const [rememberMe, setRememberMe] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -56,6 +57,7 @@ export function LoginPage() {
       const signedInUser = await login({
         email: email.trim().toLowerCase(),
         password,
+        rememberMe,
       });
       const destination =
         accessRole === 'ADMIN' && signedInUser.role === 'ADMIN'
@@ -143,6 +145,20 @@ export function LoginPage() {
           value={accessRole}
           onChange={setAccessRole}
         />
+
+        <label
+          htmlFor="login-remember-me"
+          className="flex cursor-pointer select-none items-center gap-2.5 text-xs font-medium text-slate-600"
+        >
+          <input
+            id="login-remember-me"
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(e) => setRememberMe(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-[#0b4ef6] focus:ring-2 focus:ring-[#0b4ef6]/20"
+          />
+          <span>Keep me logged in for 30 days</span>
+        </label>
 
         <Button
           type="submit"
