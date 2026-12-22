@@ -1,4 +1,4 @@
-import { FormEvent, ReactNode, useState } from 'react';
+import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
   getCibilBand,
@@ -23,8 +23,15 @@ export function CibilScoreGate({ toolName, children }: CibilScoreGateProps) {
   const [inputValue, setInputValue] = useState(() =>
     cibilScore ? String(cibilScore) : '750',
   );
+  const [confirmedForVisit, setConfirmedForVisit] = useState(false);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (cibilScore !== null && !editing && !confirmedForVisit) {
+      setInputValue(String(cibilScore));
+    }
+  }, [cibilScore, editing, confirmedForVisit]);
 
   if (!user) {
     return null;
@@ -46,10 +53,12 @@ export function CibilScoreGate({ toolName, children }: CibilScoreGateProps) {
     }
     setError(null);
     updateCibilScore(numeric);
+    setConfirmedForVisit(true);
     setEditing(false);
   };
 
-  if (cibilScore === null || editing) {
+  if (cibilScore === null || !confirmedForVisit || editing) {
+    const isInitialEntry = !confirmedForVisit;
     return (
       <section
         aria-label="CIBIL score setup"
@@ -64,13 +73,13 @@ export function CibilScoreGate({ toolName, children }: CibilScoreGateProps) {
           </div>
 
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
-            {cibilScore === null
-              ? `Add your CIBIL score to unlock ${toolName}`
+            {isInitialEntry
+              ? `Enter your CIBIL score to open ${toolName}`
               : 'Update your CIBIL score'}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-500">
-            CompareX saves your CIBIL score to personalize {toolName} eligibility
-            notes and prepare your profile for upcoming lender credit checks.
+            CompareX checks your CIBIL score before opening {toolName} so
+            eligibility notes and lender thresholds match your profile.
           </p>
 
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
@@ -147,10 +156,10 @@ export function CibilScoreGate({ toolName, children }: CibilScoreGateProps) {
                 type="submit"
                 className="inline-flex flex-1 items-center justify-center rounded-xl bg-[#155eef] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0940d1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] focus-visible:ring-offset-2"
               >
-                {cibilScore === null ? `Save & Open ${toolName}` : 'Save CIBIL Score'}
+                {isInitialEntry ? `Continue to ${toolName}` : 'Save CIBIL Score'}
               </button>
 
-              {cibilScore !== null && (
+              {!isInitialEntry && cibilScore !== null && (
                 <button
                   type="button"
                   onClick={() => {
