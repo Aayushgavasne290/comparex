@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FaqAssistantAnswer } from '../utils/faqAssistant';
 
 export interface FaqItem {
   question: string;
@@ -10,22 +11,68 @@ interface AiFaqSectionProps {
   contextSummary: string;
   placeholder: string;
   faqs: readonly FaqItem[];
+  onAskQuestion?: (question: string) => FaqAssistantAnswer;
+  quickPrompts?: readonly string[];
 }
 
 export function AiFaqSection({
-  title = 'CompareX AI Assistant',
+  title = 'CompareX FAQ Assistant',
   contextSummary,
   placeholder,
   faqs,
+  onAskQuestion,
+  quickPrompts = [],
 }: AiFaqSectionProps) {
-  const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const [openIndices, setOpenIndices] = useState<number[]>([0]);
   const [draftQuestion, setDraftQuestion] = useState('');
-  const [previewNotice, setPreviewNotice] = useState(false);
+  const [faqHighlighted, setFaqHighlighted] = useState(false);
+  const [reply, setReply] = useState<{
+    question: string;
+    answered: boolean;
+    message: string;
+  } | null>(null);
+
+  const toggleFaqIndex = (idx: number) => {
+    setFaqHighlighted(false);
+    setOpenIndices((prev) =>
+      prev.includes(idx) ? prev.filter((item) => item !== idx) : [...prev, idx],
+    );
+  };
+
+  const handleAsk = (rawQuestion: string) => {
+    const trimmed = rawQuestion.trim();
+    if (!onAskQuestion) {
+      setReply({
+        question: trimmed,
+        answered: false,
+        message:
+          'Interactive rules are not connected here yet. Please review the FAQs below:',
+      });
+      setOpenIndices(faqs.map((_, idx) => idx));
+      setFaqHighlighted(true);
+      return;
+    }
+
+    const result = onAskQuestion(trimmed);
+    setReply({
+      question: trimmed,
+      answered: result.answered,
+      message: result.message,
+    });
+
+    if (!result.answered) {
+      // Expand all FAQs so the user immediately sees the available answers.
+      setOpenIndices(faqs.map((_, idx) => idx));
+      setFaqHighlighted(true);
+    } else {
+      setFaqHighlighted(false);
+    }
+  };
 
   return (
     <section
       id="ai-faq"
-      aria-label="CompareX AI Assistant and FAQs"
+      aria-label="CompareX FAQ Assistant and FAQs"
       className="mt-10 overflow-hidden rounded-[22px] border border-slate-200/90 bg-white shadow-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0f172a] px-6 py-4 text-white">
@@ -45,25 +92,118 @@ export function AiFaqSection({
           </div>
         </div>
 
-        <span className="rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-[11px] font-semibold text-blue-200">
-          Open-Source AI · Coming Soon
+        <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-200">
+          Rule-Based Assistant · Instant Answers
         </span>
       </div>
 
       <div className="p-6">
-        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-          Frequently asked questions
-        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleAsk(draftQuestion);
+          }}
+          className="flex flex-col gap-2.5 sm:flex-row"
+        >
+          <input
+            type="text"
+            value={draftQuestion}
+            onChange={(e) => setDraftQuestion(e.target.value)}
+            placeholder={placeholder}
+            aria-label="Ask CompareX FAQ Assistant"
+            className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#155eef] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#155eef]/15"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center rounded-xl bg-[#155eef] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0940d1]"
+          >
+            Ask
+          </button>
+        </form>
 
-        <div className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200/80">
+        {quickPrompts.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-medium text-slate-400">
+              Try asking:
+            </span>
+            {quickPrompts.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                onClick={() => {
+                  setDraftQuestion(prompt);
+                  handleAsk(prompt);
+                }}
+                className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 transition hover:border-[#155eef]/40 hover:bg-blue-50/50 hover:text-[#155eef]"
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {reply && (
+          <div
+            role="status"
+            className={`mt-4 rounded-2xl border p-4 ${
+              reply.answered
+                ? 'border-blue-200 bg-blue-50/50 text-slate-800'
+                : 'border-amber-200 bg-amber-50/60 text-amber-950'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                {reply.question && (
+                  <p className="text-xs font-semibold text-slate-500">
+                    Q: {reply.question}
+                  </p>
+                )}
+                <p className="mt-1 text-sm leading-relaxed">{reply.message}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setReply(null);
+                  setFaqHighlighted(false);
+                }}
+                className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-white/80 hover:text-slate-800"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-6 flex items-center justify-between gap-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            Frequently asked questions
+          </p>
+          {openIndices.length < faqs.length && (
+            <button
+              type="button"
+              onClick={() => setOpenIndices(faqs.map((_, idx) => idx))}
+              className="text-xs font-semibold text-[#155eef] hover:underline"
+            >
+              Show all FAQs
+            </button>
+          )}
+        </div>
+
+        <div
+          className={`mt-3 divide-y divide-slate-100 rounded-2xl border transition ${
+            faqHighlighted
+              ? 'border-amber-300 ring-2 ring-amber-200/70'
+              : 'border-slate-200/80'
+          }`}
+        >
           {faqs.map((faq, idx) => {
-            const isOpen = openIndex === idx;
+            const isOpen = openIndices.includes(idx);
             return (
               <div key={faq.question}>
                 <button
                   type="button"
                   aria-expanded={isOpen}
-                  onClick={() => setOpenIndex(isOpen ? null : idx)}
+                  onClick={() => toggleFaqIndex(idx)}
                   className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left text-sm font-semibold text-slate-800 transition hover:bg-slate-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef]"
                 >
                   <span>{faq.question}</span>
@@ -80,39 +220,6 @@ export function AiFaqSection({
             );
           })}
         </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setPreviewNotice(true);
-          }}
-          className="mt-5 flex flex-col gap-2.5 sm:flex-row"
-        >
-          <input
-            type="text"
-            value={draftQuestion}
-            onChange={(e) => {
-              setDraftQuestion(e.target.value);
-              if (previewNotice) setPreviewNotice(false);
-            }}
-            placeholder={placeholder}
-            aria-label="Ask CompareX AI Assistant"
-            className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#155eef] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#155eef]/15"
-          />
-          <button
-            type="submit"
-            className="inline-flex items-center justify-center rounded-xl bg-[#155eef] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0940d1]"
-          >
-            Ask AI (Soon)
-          </button>
-        </form>
-
-        {previewNotice && (
-          <p className="mt-2.5 text-xs text-slate-500">
-            Live open-source AI chat will be connected here soon. Above FAQs
-            answer the most common questions using your current inputs.
-          </p>
-        )}
       </div>
     </section>
   );
