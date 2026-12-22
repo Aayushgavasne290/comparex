@@ -6,6 +6,10 @@ import { BankBadge } from '../components/loans/BankBadge';
 import { LoanBreakdownModal } from '../components/loans/LoanBreakdownModal';
 import { Navbar } from '../components/Navbar';
 import { formatInr } from '../data/fdRates';
+import {
+  answerLoanComparisonQuestion,
+  LOAN_QUICK_PROMPTS,
+} from '../utils/faqAssistant';
 
 interface LoanCategoryConfig {
   type: LoanType;
@@ -476,9 +480,20 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
       </div>
 
       <AiFaqSection
+        title="CompareX FAQ Assistant"
         contextSummary={`Using your live ${activeCategory.label.toLowerCase()} comparison`}
-        placeholder="Ask me about EMIs, processing fees, CIBIL fit, or tenure..."
+        placeholder="Ask about EMIs, processing fees, or why a loan is ranked first..."
         faqs={loanFaqs}
+        quickPrompts={LOAN_QUICK_PROMPTS}
+        onAskQuestion={(question) =>
+          answerLoanComparisonQuestion(question, {
+            offers,
+            loanLabel: activeCategory.label.toLowerCase(),
+            principal,
+            tenureYears,
+            cibilScore,
+          })
+        }
       />
 
       <LoanBreakdownModal
