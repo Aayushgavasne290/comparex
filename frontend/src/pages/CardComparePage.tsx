@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CardMatchItem, compareCards } from '../api/cards';
+import {
+  BestTwoCardCombo,
+  CardMatchItem,
+  compareCards,
+} from '../api/cards';
 import { AiFaqSection, FaqItem } from '../components/AiFaqSection';
 import { CardBreakdownModal } from '../components/cards/CardBreakdownModal';
 import { CardPreviewBadge } from '../components/cards/CardPreviewBadge';
@@ -7,6 +11,10 @@ import { CibilScoreGate } from '../components/CibilScoreGate';
 import { BankBadge } from '../components/loans/BankBadge';
 import { Navbar } from '../components/Navbar';
 import { formatInr } from '../data/fdRates';
+import {
+  answerCardComparisonQuestion,
+  CARD_QUICK_PROMPTS,
+} from '../utils/faqAssistant';
 
 type SpendKey = 'food' | 'fuel' | 'shopping' | 'travel' | 'other';
 
@@ -52,6 +60,16 @@ const SPEND_FIELDS: ReadonlyArray<{ key: SpendKey; label: string }> = [
   { key: 'other', label: 'Other' },
 ];
 
+function formatFeeBreakEvenText(card: CardMatchItem): string {
+  if (card.annualFee <= 0) {
+    return 'No annual fee';
+  }
+  if (card.feeBreakEvenMonthlySpend === null) {
+    return 'Not recoverable';
+  }
+  return `${formatInr(card.feeBreakEvenMonthlySpend)}/mo`;
+}
+
 function CardCompareContent({ cibilScore }: { cibilScore: number }) {
   const [spend, setSpend] = useState<Record<SpendKey, number>>({
     food: 12000,
@@ -63,6 +81,7 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
   const [focusedCategory, setFocusedCategory] =
     useState<Exclude<SpendKey, 'other'>>('food');
   const [cards, setCards] = useState<CardMatchItem[]>([]);
+  const [bestCombo, setBestCombo] = useState<BestTwoCardCombo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedCard, setSelectedCard] = useState<CardMatchItem | null>(null);
@@ -89,10 +108,12 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
         });
         if (active) {
           setCards(data.cards);
+          setBestCombo(data.bestTwoCardCombo ?? null);
         }
       } catch {
         if (active) {
           setCards([]);
+          setBestCombo(null);
           setError('Unable to load credit card matches right now.');
         }
       } finally {
@@ -314,6 +335,12 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
                 <h2 className="mt-1.5 text-xl font-bold text-slate-900">
                   {bestCard.cardName}
                 </h2>
+                <p className="mt-1 text-xs font-medium text-slate-500">
+                  Fee break-even at current mix:{' '}
+                  <span className="font-semibold text-slate-700">
+                    {formatFeeBreakEvenText(bestCard)}
+                  </span>
+                </p>
               </div>
             </div>
 
@@ -325,6 +352,88 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
               View full breakdown
             </button>
           </div>
+
+          {bestCombo && (
+            <section
+              aria-label="Best two-card combo"
+              className="rounded-[20px] border border-blue-200/90 bg-gradient-to-br from-blue-50/60 via-white to-white p-5 shadow-sm sm:p-6"
+            >
+              <div className="flex flex-col justify-between gap-4 border-b border-blue-100 pb-4 lg:flex-row lg:items-center">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="rounded-full bg-[#155eef] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+                      Best Two-Card Combo
+                    </span>
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold tabular-nums text-emerald-700">
+                      +{formatInr(bestCombo.extraBenefitOverBestSingle)}/yr more
+                      than best single card
+                    </span>
+                    {!bestCombo.cibilEligible && (
+                      <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                        One or both cards prefer higher CIBIL
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-2 text-lg font-bold text-slate-900 sm:text-xl">
+                    {bestCombo.cardA.cardName} + {bestCombo.cardB.cardName}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Each spending category is assigned to whichever card gives
+                    the higher reward after any stored caps and both annual
+                    fees.
+                  </p>
+                </div>
+
+                <div className="grid shrink-0 grid-cols-3 gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-right">
+                  <div>
+                    <p className="text-[11px] text-slate-500">Combo rewards</p>
+                    <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900">
+                      {formatInr(bestCombo.estimatedAnnualRewards)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-slate-500">Both fees</p>
+                    <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-600">
+                      {formatInr(bestCombo.combinedAnnualFee)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-slate-500">Net benefit</p>
+                    <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-700">
+                      {formatInr(bestCombo.netBenefit)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                {bestCombo.categoryAssignments.map((item) => (
+                  <div
+                    key={item.category}
+                    className="rounded-xl border border-slate-200/80 bg-white p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-semibold text-slate-500">
+                        {item.label}
+                      </span>
+                      <span className="font-bold text-emerald-700">
+                        {item.rewardRate.toFixed(1)}%
+                      </span>
+                    </div>
+                    <p
+                      title={item.assignedCardName}
+                      className="mt-1.5 truncate text-xs font-bold text-slate-900"
+                    >
+                      {item.assignedCardName}
+                    </p>
+                    <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
+                      {formatInr(item.annualReward)}/yr reward
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section
             aria-label="Estimated annual net benefit"
@@ -396,17 +505,18 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left">
+              <table className="w-full min-w-[920px] text-left">
                 <thead>
                   <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    <th className="px-6 py-3.5">Card Preview</th>
-                    <th className="px-4 py-3.5">Card &amp; Bank</th>
-                    <th className="px-4 py-3.5">Best Reward</th>
-                    <th className="px-4 py-3.5">Reward Rate</th>
-                    <th className="px-4 py-3.5">Est. Annual Rewards</th>
-                    <th className="px-4 py-3.5">Annual Fee</th>
-                    <th className="px-4 py-3.5">Net Benefit</th>
-                    <th className="px-6 py-3.5 text-right">Details</th>
+                    <th className="py-3.5 pl-6 pr-3">Card Preview</th>
+                    <th className="px-3 py-3.5">Card &amp; Bank</th>
+                    <th className="px-3 py-3.5">Best Reward</th>
+                    <th className="px-3 py-3.5">Reward Rate</th>
+                    <th className="px-3 py-3.5">Est. Annual Rewards</th>
+                    <th className="px-3 py-3.5">Annual Fee</th>
+                    <th className="px-3 py-3.5">Fee Break-Even</th>
+                    <th className="px-3 py-3.5">Net Benefit</th>
+                    <th className="py-3.5 pl-3 pr-6 text-right">Details</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
@@ -415,7 +525,7 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
                       key={card.id}
                       className="transition hover:bg-slate-50/70"
                     >
-                      <td className="px-6 py-4">
+                      <td className="py-4 pl-6 pr-3">
                         <CardPreviewBadge
                           bankName={card.bankName}
                           cardName={card.cardName}
@@ -423,7 +533,7 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
                           theme={card.cardTheme}
                         />
                       </td>
-                      <td className="px-4 py-4">
+                      <td className="px-3 py-4">
                         <div className="flex items-center gap-3">
                           <span className="w-6 text-xs font-semibold text-slate-400">
                             #{index + 1}
@@ -441,22 +551,33 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-4 text-slate-600">
+                      <td className="px-3 py-4 text-slate-600">
                         {card.bestRewardLabel}
                       </td>
-                      <td className="px-4 py-4 font-semibold text-emerald-700">
+                      <td className="whitespace-nowrap px-3 py-4 font-semibold text-emerald-700">
                         {card.rewardRateDisplay}
                       </td>
-                      <td className="px-4 py-4 tabular-nums text-slate-700">
+                      <td className="whitespace-nowrap px-3 py-4 tabular-nums text-slate-700">
                         {formatInr(card.estimatedAnnualRewards)}
                       </td>
-                      <td className="px-4 py-4 tabular-nums text-slate-600">
+                      <td className="whitespace-nowrap px-3 py-4 tabular-nums text-slate-600">
                         {formatInr(card.annualFee)}
                       </td>
-                      <td className="px-4 py-4 font-bold tabular-nums text-slate-900">
+                      <td className="whitespace-nowrap px-3 py-4">
+                        <p className="text-xs font-semibold tabular-nums text-slate-800">
+                          {formatFeeBreakEvenText(card)}
+                        </p>
+                        {card.annualFee > 0 &&
+                          card.feeBreakEvenMonthlySpend !== null && (
+                            <p className="text-[11px] text-slate-400">
+                              on current mix
+                            </p>
+                          )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-4 font-bold tabular-nums text-slate-900">
                         {formatInr(card.netBenefit)}
                       </td>
-                      <td className="px-6 py-4 text-right">
+                      <td className="py-4 pl-3 pr-6 text-right">
                         <button
                           type="button"
                           onClick={() => setSelectedCard(card)}
@@ -480,9 +601,20 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
       )}
 
       <AiFaqSection
-        contextSummary="Using your live comparison"
-        placeholder="Ask me about rewards, fuel benefits, or annual fees..."
+        title="CompareX FAQ Assistant"
+        contextSummary="Using your live credit card comparison"
+        placeholder="Ask about rewards, fuel, fees, or why this card is ranked first..."
         faqs={cardFaqs}
+        quickPrompts={CARD_QUICK_PROMPTS}
+        onAskQuestion={(question) =>
+          answerCardComparisonQuestion(question, {
+            cards,
+            bestCombo,
+            spend,
+            monthlySpend: totalMonthlySpend,
+            cibilScore,
+          })
+        }
       />
 
       <CardBreakdownModal
