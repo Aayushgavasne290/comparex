@@ -13,6 +13,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { User, UserRole } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
+import { SERVER_BOOT_ID, THIRTY_DAYS_JWT_EXPIRY } from './auth-session';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -281,11 +282,39 @@ describe('AuthService', () => {
         password: 'AdminPassword1',
       });
 
-      expect(jwtService.signAsync).toHaveBeenCalledWith({
-        sub: 'admin-uuid-1',
-        role: UserRole.ADMIN,
-      });
+      expect(jwtService.signAsync).toHaveBeenCalledWith(
+        {
+          sub: 'admin-uuid-1',
+          role: UserRole.ADMIN,
+          rememberMe: false,
+          bootId: SERVER_BOOT_ID,
+        },
+        undefined,
+      );
       expect(result.user.role).toBe(UserRole.ADMIN);
+    });
+
+    it('should issue a 30-day JWT without server boot binding when rememberMe is true', async () => {
+      const existingUser = createMockUser();
+      usersService.findByEmail.mockResolvedValue(existingUser);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      jwtService.signAsync.mockResolvedValue('long-lived-jwt');
+
+      const result = await authService.login({
+        email: 'aarav@example.com',
+        password: 'Password123',
+        rememberMe: true,
+      });
+
+      expect(jwtService.signAsync).toHaveBeenCalledWith(
+        {
+          sub: 'user-uuid-123',
+          role: UserRole.USER,
+          rememberMe: true,
+        },
+        { expiresIn: THIRTY_DAYS_JWT_EXPIRY },
+      );
+      expect(result.accessToken).toBe('long-lived-jwt');
     });
   });
 

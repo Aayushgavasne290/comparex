@@ -20,6 +20,7 @@ import {
   VerifyResetOtpDto,
 } from './dto/otp.dto';
 import { CompleteRegistrationDto, RegisterDto } from './dto/register.dto';
+import { SERVER_BOOT_ID, THIRTY_DAYS_JWT_EXPIRY } from './auth-session';
 import { JwtPayload } from './guards/jwt-auth.guard';
 import { OtpChannel, OtpCode, OtpPurpose } from './otp-code.entity';
 
@@ -154,7 +155,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    return this.buildAuthResult(user);
+    return this.buildAuthResult(user, Boolean(loginDto.rememberMe));
   }
 
   async requestResetOtp(
@@ -372,9 +373,23 @@ export class AuthService {
     return `${'*'.repeat(hiddenCount)}${visibleDigits}`;
   }
 
-  private async buildAuthResult(user: User): Promise<AuthResult> {
-    const payload: JwtPayload = { sub: user.id, role: user.role };
-    const accessToken = await this.jwtService.signAsync(payload);
+  private async buildAuthResult(
+    user: User,
+    rememberMe = false,
+  ): Promise<AuthResult> {
+    const payload: JwtPayload = rememberMe
+      ? { sub: user.id, role: user.role, rememberMe: true }
+      : {
+          sub: user.id,
+          role: user.role,
+          rememberMe: false,
+          bootId: SERVER_BOOT_ID,
+        };
+
+    const accessToken = await this.jwtService.signAsync(
+      payload,
+      rememberMe ? { expiresIn: THIRTY_DAYS_JWT_EXPIRY } : undefined,
+    );
 
     return {
       user: this.usersService.toSafeUser(user),
