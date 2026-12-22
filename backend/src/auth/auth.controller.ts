@@ -13,6 +13,11 @@ import { ConfigService } from '@nestjs/config';
 import { CookieOptions, Response } from 'express';
 import { SafeUser } from '../users/user.entity';
 import {
+  ACCESS_TOKEN_COOKIE,
+  getAuthCookieOptions,
+  getBaseCookieOptions,
+} from './auth-session';
+import {
   AuthService,
   RequestRegistrationOtpResult,
   RequestResetOtpResult,
@@ -25,9 +30,6 @@ import {
 } from './dto/otp.dto';
 import { CompleteRegistrationDto, RegisterDto } from './dto/register.dto';
 import { AuthenticatedRequest, JwtAuthGuard } from './guards/jwt-auth.guard';
-
-const ACCESS_TOKEN_COOKIE = 'access_token';
-const ONE_DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 @Controller('auth')
 export class AuthController {
@@ -50,7 +52,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ user: SafeUser }> {
     const { user, accessToken } = await this.authService.register(registerDto);
-    res.cookie(ACCESS_TOKEN_COOKIE, accessToken, this.getCookieOptions());
+    res.cookie(ACCESS_TOKEN_COOKIE, accessToken, this.getCookieOptions(false));
     return { user };
   }
 
@@ -60,8 +62,13 @@ export class AuthController {
     @Body() loginDto: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ user: SafeUser }> {
+    const rememberMe = Boolean(loginDto.rememberMe);
     const { user, accessToken } = await this.authService.login(loginDto);
-    res.cookie(ACCESS_TOKEN_COOKIE, accessToken, this.getCookieOptions());
+    res.cookie(
+      ACCESS_TOKEN_COOKIE,
+      accessToken,
+      this.getCookieOptions(rememberMe),
+    );
     return { user };
   }
 
@@ -92,8 +99,10 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   logout(@Res({ passthrough: true }) res: Response): { message: string } {
-    const { maxAge: _maxAge, ...clearOptions } = this.getCookieOptions();
-    res.clearCookie(ACCESS_TOKEN_COOKIE, clearOptions);
+    res.clearCookie(
+      ACCESS_TOKEN_COOKIE,
+      getBaseCookieOptions(this.isProduction()),
+    );
     return { message: 'Logged out successfully' };
   }
 
@@ -103,19 +112,14 @@ export class AuthController {
     return req.user;
   }
 
-  /**
-   * Shared cookie configuration for issuing and clearing the JWT cookie.
-   */
-  private getCookieOptions(): CookieOptions {
-    const isProduction =
-      this.configService.get<string>('NODE_ENV') === 'production';
+  private isProduction(): boolean {
+    return this.configService.get<string>('NODE_ENV') === 'production';
+  }
 
-    return {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: isProduction,
-      maxAge: ONE_DAY_IN_MS,
-      path: '/',
-    };
+  /**
+   * Shared cookie configuration for issuing the JWT cookie.
+   */
+  private getCookieOptions(rememberMe: boolean): CookieOptions {
+    return getAuthCookieOptions(this.isProduction(), rememberMe);
   }
 }

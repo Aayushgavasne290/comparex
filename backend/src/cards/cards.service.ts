@@ -1,7 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { calculateCardBenefits } from './card-calculator';
+import {
+  BestTwoCardComboResult,
+  calculateCardBenefits,
+  calculateFeeBreakEvenMonthlySpend,
+  CardRewardRates,
+  ComboCardSummaryInput,
+  findBestTwoCardCombo,
+} from './card-calculator';
 import { CreditCard } from './credit-card.entity';
 import { CompareCardsDto } from './dto/compare-cards.dto';
 
@@ -18,6 +25,8 @@ export interface CardMatchItem {
   annualFee: number;
   estimatedAnnualRewards: number;
   netBenefit: number;
+  feeBreakEvenMonthlySpend: number | null;
+  monthlyRewardCap: number | null;
   minCibilScore: number;
   cibilEligible: boolean;
   officialUrl: string | null;
@@ -37,6 +46,7 @@ export interface CompareCardsResponse {
   cibilScore: number | null;
   count: number;
   cards: CardMatchItem[];
+  bestTwoCardCombo: BestTwoCardComboResult | null;
 }
 
 @Injectable()
@@ -54,32 +64,55 @@ export class CardsService {
       .andWhere('bank.isActive = :bankActive', { bankActive: true })
       .getMany();
 
+    const spend = {
+      food: query.food,
+      fuel: query.fuel,
+      shopping: query.shopping,
+      travel: query.travel,
+      other: query.other,
+    };
+
     const monthlySpend =
-      query.food + query.fuel + query.shopping + query.travel + query.other;
+      spend.food + spend.fuel + spend.shopping + spend.travel + spend.other;
+
+    const comboInputs: ComboCardSummaryInput[] = [];
 
     const cards: CardMatchItem[] = rows.map((row) => {
-      const calc = calculateCardBenefits(
-        {
-          food: query.food,
-          fuel: query.fuel,
-          shopping: query.shopping,
-          travel: query.travel,
-          other: query.other,
-        },
-        {
-          foodRate: row.foodRate,
-          fuelRate: row.fuelRate,
-          shoppingRate: row.shoppingRate,
-          travelRate: row.travelRate,
-          otherRate: row.otherRate,
-          annualFee: row.annualFee,
-        },
+      const rates: CardRewardRates = {
+        foodRate: row.foodRate,
+        fuelRate: row.fuelRate,
+        shoppingRate: row.shoppingRate,
+        travelRate: row.travelRate,
+        otherRate: row.otherRate,
+        annualFee: row.annualFee,
+        monthlyRewardCap: row.monthlyRewardCap ?? null,
+        foodRewardCap: row.foodRewardCap ?? null,
+        fuelRewardCap: row.fuelRewardCap ?? null,
+        shoppingRewardCap: row.shoppingRewardCap ?? null,
+        travelRewardCap: row.travelRewardCap ?? null,
+        otherRewardCap: row.otherRewardCap ?? null,
+      };
+
+      const calc = calculateCardBenefits(spend, rates);
+      const feeBreakEvenMonthlySpend = calculateFeeBreakEvenMonthlySpend(
+        spend,
+        rates,
       );
 
       const cibilEligible =
         query.cibilScore !== undefined
           ? query.cibilScore >= row.minCibilScore
           : true;
+
+      comboInputs.push({
+        id: row.id,
+        bankId: row.bank.id,
+        bankName: row.bank.name,
+        cardName: row.cardName,
+        minCibilScore: row.minCibilScore,
+        cibilEligible,
+        rates,
+      });
 
       return {
         id: row.id,
@@ -94,6 +127,8 @@ export class CardsService {
         annualFee: calc.annualFee,
         estimatedAnnualRewards: calc.estimatedAnnualRewards,
         netBenefit: calc.netBenefit,
+        feeBreakEvenMonthlySpend,
+        monthlyRewardCap: row.monthlyRewardCap ?? null,
         minCibilScore: row.minCibilScore,
         cibilEligible,
         officialUrl: row.officialUrl ?? row.bank.officialUrl,
@@ -109,12 +144,21 @@ export class CardsService {
       return b.estimatedAnnualRewards - a.estimatedAnnualRewards;
     });
 
+    const bestSingleCardNetBenefit =
+      cards.length > 0 ? cards[0].netBenefit : Number.NEGATIVE_INFINITY;
+    const bestTwoCardCombo = findBestTwoCardCombo(
+      spend,
+      comboInputs,
+      bestSingleCardNetBenefit,
+    );
+
     return {
       monthlySpend,
       annualSpend: monthlySpend * 12,
       cibilScore: query.cibilScore ?? null,
       count: cards.length,
       cards,
+      bestTwoCardCombo,
     };
   }
 }

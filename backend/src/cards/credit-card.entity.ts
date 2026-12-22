@@ -53,6 +53,24 @@ export class CreditCard {
   @Column({ name: 'other_rate', type: 'float', default: 0 })
   otherRate: number;
 
+  @Column({ name: 'monthly_reward_cap', type: 'float', nullable: true })
+  monthlyRewardCap: number | null;
+
+  @Column({ name: 'food_reward_cap', type: 'float', nullable: true })
+  foodRewardCap: number | null;
+
+  @Column({ name: 'fuel_reward_cap', type: 'float', nullable: true })
+  fuelRewardCap: number | null;
+
+  @Column({ name: 'shopping_reward_cap', type: 'float', nullable: true })
+  shoppingRewardCap: number | null;
+
+  @Column({ name: 'travel_reward_cap', type: 'float', nullable: true })
+  travelRewardCap: number | null;
+
+  @Column({ name: 'other_reward_cap', type: 'float', nullable: true })
+  otherRewardCap: number | null;
+
   @Column({ name: 'min_cibil_score', type: 'int', default: 700 })
   minCibilScore: number;
 
