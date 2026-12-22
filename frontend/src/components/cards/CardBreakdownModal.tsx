@@ -119,6 +119,25 @@ export function CardBreakdownModal({
             </dd>
           </div>
           <div className="flex items-center justify-between py-2.5">
+            <dt className="text-slate-500">Fee break-even (current mix)</dt>
+            <dd className="font-semibold tabular-nums text-slate-900">
+              {card.annualFee <= 0
+                ? 'No annual fee'
+                : card.feeBreakEvenMonthlySpend !== null
+                  ? `${formatInr(card.feeBreakEvenMonthlySpend)}/mo`
+                  : 'Not recoverable on mix'}
+            </dd>
+          </div>
+          {card.monthlyRewardCap !== null &&
+            card.monthlyRewardCap !== undefined && (
+              <div className="flex items-center justify-between py-2.5">
+                <dt className="text-slate-500">Monthly reward cap</dt>
+                <dd className="font-semibold tabular-nums text-slate-900">
+                  {formatInr(card.monthlyRewardCap)}/mo
+                </dd>
+              </div>
+            )}
+          <div className="flex items-center justify-between py-2.5">
             <dt className="text-slate-500">CIBIL fit (yours: {cibilScore})</dt>
             <dd
               className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
