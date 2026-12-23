@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { fetchHomeHighlights, HomeHighlights } from '../api/home';
 import { HeroSection } from '../components/home/HeroSection';
 import { LowerSection } from '../components/home/LowerSection';
+import { SupportedBanksStrip } from '../components/home/SupportedBanksStrip';
 import { ToolkitSection } from '../components/home/ToolkitSection';
 import { Navbar } from '../components/Navbar';
 import { useUserAvatar } from '../components/ui/UserAvatar';
@@ -76,6 +77,8 @@ export function DashboardPage() {
         )}
 
         <ToolkitSection highlights={highlights} loading={loading} />
+
+        <SupportedBanksStrip />
 
         <LowerSection
           updates={highlights?.recentUpdates ?? []}
