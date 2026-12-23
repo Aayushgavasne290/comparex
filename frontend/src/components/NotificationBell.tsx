@@ -87,36 +87,40 @@ export function NotificationBell({
             : 'Notifications'
         }
         onClick={handleToggle}
-        className={`relative flex items-center justify-center gap-2 rounded-full border bg-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] ${
-          inlineListOnMobile ? 'h-9 px-3 text-xs font-semibold text-slate-700' : 'h-9 w-9'
+        className={`relative flex items-center gap-2 border bg-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] ${
+          inlineListOnMobile
+            ? 'w-full justify-between rounded-xl px-3 py-2 text-xs font-semibold text-slate-700'
+            : 'h-9 w-9 justify-center rounded-full'
         } ${
           open
             ? 'border-[#155eef]/50 ring-2 ring-[#155eef]/10'
             : 'border-slate-200 hover:border-slate-300'
         }`}
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="h-4 w-4 text-slate-600"
-        >
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-        </svg>
+        <span className="flex items-center gap-2">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-4 w-4 text-slate-600"
+          >
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
 
-        {inlineListOnMobile && <span>Notifications</span>}
+          {inlineListOnMobile && <span>Notifications</span>}
+        </span>
 
         {unreadCount > 0 && (
           <span
             aria-hidden="true"
             className={`${
               inlineListOnMobile
-                ? 'ml-0.5 rounded-full bg-[#155eef] px-1.5 py-0.5 text-[10px] font-bold text-white'
+                ? 'rounded-full bg-[#155eef] px-2 py-0.5 text-[10px] font-bold text-white'
                 : 'absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#155eef] px-1 text-[10px] font-bold text-white ring-2 ring-white'
             }`}
           >
@@ -134,7 +138,7 @@ export function NotificationBell({
               ? 'mt-2 w-full rounded-2xl border border-slate-200/90 bg-white p-3 shadow-md'
               : `absolute ${
                   align === 'right' ? 'right-0' : 'left-0'
-                } z-40 mt-2.5 w-80 sm:w-96 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xl shadow-slate-900/10`
+                } z-40 mt-2.5 w-80 max-w-[calc(100vw-2rem)] sm:w-96 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xl shadow-slate-900/10`
           }`}
         >
           <div className="flex items-center justify-between border-b border-slate-100 px-1 pb-2.5">

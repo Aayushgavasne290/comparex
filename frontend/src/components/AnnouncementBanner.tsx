@@ -32,7 +32,7 @@ export function AnnouncementBanner() {
             <AnnouncementTypeIcon type={newest.type} className="h-4 w-4" />
           </span>
 
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 break-words text-xs sm:text-sm">
             {newest.type === 'NEW' && (
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${style.badgeClass}`}
