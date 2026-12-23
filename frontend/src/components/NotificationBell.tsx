@@ -1,0 +1,202 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ANNOUNCEMENT_TYPE_STYLES,
+  formatRelativeTime,
+  getLastSeenAnnouncementsAt,
+  markAnnouncementsSeen,
+  useActiveAnnouncements,
+} from '../utils/announcements';
+import { AnnouncementTypeIcon } from './AnnouncementIcon';
+
+interface NotificationBellProps {
+  userId: string;
+  align?: 'right' | 'left';
+  inlineListOnMobile?: boolean;
+}
+
+export function NotificationBell({
+  userId,
+  align = 'right',
+  inlineListOnMobile = false,
+}: NotificationBellProps) {
+  const { announcements, revision } = useActiveAnnouncements();
+  const [open, setOpen] = useState(false);
+  const [lastSeenAt, setLastSeenAt] = useState<number>(() =>
+    getLastSeenAnnouncementsAt(userId),
+  );
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setLastSeenAt(getLastSeenAnnouncementsAt(userId));
+  }, [userId, revision]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  const unreadCount = useMemo(
+    () =>
+      announcements.filter((item) => {
+        const createdMs = new Date(item.createdAt).getTime();
+        return !Number.isNaN(createdMs) && createdMs > lastSeenAt;
+      }).length,
+    [announcements, lastSeenAt],
+  );
+
+  const handleToggle = () => {
+    const nextOpen = !open;
+    setOpen(nextOpen);
+    if (nextOpen) {
+      const now = Date.now();
+      setLastSeenAt(now);
+      markAnnouncementsSeen(userId, now);
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={
+          unreadCount > 0
+            ? `Notifications (${unreadCount} unread)`
+            : 'Notifications'
+        }
+        onClick={handleToggle}
+        className={`relative flex items-center justify-center gap-2 rounded-full border bg-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] ${
+          inlineListOnMobile ? 'h-9 px-3 text-xs font-semibold text-slate-700' : 'h-9 w-9'
+        } ${
+          open
+            ? 'border-[#155eef]/50 ring-2 ring-[#155eef]/10'
+            : 'border-slate-200 hover:border-slate-300'
+        }`}
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-4 w-4 text-slate-600"
+        >
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+
+        {inlineListOnMobile && <span>Notifications</span>}
+
+        {unreadCount > 0 && (
+          <span
+            aria-hidden="true"
+            className={`${
+              inlineListOnMobile
+                ? 'ml-0.5 rounded-full bg-[#155eef] px-1.5 py-0.5 text-[10px] font-bold text-white'
+                : 'absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#155eef] px-1 text-[10px] font-bold text-white ring-2 ring-white'
+            }`}
+          >
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          aria-label="Recent announcements"
+          className={`${
+            inlineListOnMobile
+              ? 'mt-2 w-full rounded-2xl border border-slate-200/90 bg-white p-3 shadow-md'
+              : `absolute ${
+                  align === 'right' ? 'right-0' : 'left-0'
+                } z-40 mt-2.5 w-80 sm:w-96 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xl shadow-slate-900/10`
+          }`}
+        >
+          <div className="flex items-center justify-between border-b border-slate-100 px-1 pb-2.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Notifications
+            </p>
+            <span className="text-[11px] font-medium text-slate-400">
+              {announcements.length > 0
+                ? `${announcements.length} active`
+                : 'All read'}
+            </span>
+          </div>
+
+          {announcements.length === 0 ? (
+            <div className="px-3 py-6 text-center">
+              <p className="text-sm font-semibold text-slate-700">
+                You&apos;re all caught up
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                No new announcements right now.
+              </p>
+            </div>
+          ) : (
+            <ul className="mt-2 max-h-80 divide-y divide-slate-100 overflow-y-auto">
+              {announcements.map((item) => {
+                const style =
+                  ANNOUNCEMENT_TYPE_STYLES[item.type] ??
+                  ANNOUNCEMENT_TYPE_STYLES.INFO;
+
+                return (
+                  <li key={item.id} className="py-2.5 first:pt-1 last:pb-1">
+                    <div className="flex items-start gap-3 rounded-xl px-1.5 py-1">
+                      <span
+                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${style.iconBgClass}`}
+                      >
+                        <AnnouncementTypeIcon
+                          type={item.type}
+                          className="h-4 w-4"
+                        />
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <p className="truncate text-xs font-bold text-slate-900">
+                            {item.title}
+                          </p>
+                          <span className="shrink-0 text-[10px] font-medium text-slate-400">
+                            {formatRelativeTime(item.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                          {item.message}
+                        </p>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -11,6 +11,7 @@ import {
 } from './ui/UserAvatar';
 import { AnnouncementBanner } from './AnnouncementBanner';
 import { AvatarPickerDropdown } from './AvatarPickerDropdown';
+import { NotificationBell } from './NotificationBell';
 
 const NAV_ITEMS = [
   { label: 'Home', path: '/dashboard' },
@@ -132,6 +133,8 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
+          <NotificationBell userId={user.id} />
+
           <AvatarPickerDropdown
             userName={user.name}
             avatarChoice={avatarChoice}
@@ -239,6 +242,10 @@ export function Navbar() {
                 })}
               </div>
             </div>
+          </div>
+
+          <div className="mb-3">
+            <NotificationBell userId={user.id} inlineListOnMobile />
           </div>
 
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
