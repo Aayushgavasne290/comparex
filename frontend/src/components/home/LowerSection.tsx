@@ -12,16 +12,22 @@ const STEPS = [
     number: '01',
     title: 'Enter your needs',
     description: 'Add an amount, tenure, or spending style.',
+    image: '/images/step-needs.jpg',
+    imageAlt: 'Sliders and rupee coins representing deposit and loan inputs',
   },
   {
     number: '02',
     title: 'Compare clearly',
     description: 'See rates, fees, and returns side by side.',
+    image: '/images/step-compare.jpg',
+    imageAlt: 'Side-by-side comparison bar charts',
   },
   {
     number: '03',
     title: 'Choose confidently',
     description: 'Pick the option that fits your goals.',
+    image: '/images/step-choose.jpg',
+    imageAlt: 'Verified document with green checkmark',
   },
 ] as const;
 
@@ -87,16 +93,27 @@ export function LowerSection({ updates, loading }: LowerSectionProps) {
           </h2>
         </div>
 
-        <div className="mt-7 grid gap-6 sm:grid-cols-3">
+        <div className="mt-6 grid gap-5 sm:grid-cols-3">
           {STEPS.map((step) => (
-            <div key={step.number} className="space-y-2">
+            <div
+              key={step.number}
+              className="flex flex-col rounded-2xl border border-slate-100 bg-slate-50/50 p-4"
+            >
+              <div className="mb-3.5 overflow-hidden rounded-xl border border-slate-200/70 bg-[#f8fafc]">
+                <img
+                  src={step.image}
+                  alt={step.imageAlt}
+                  loading="lazy"
+                  className="h-24 w-full object-contain p-1.5"
+                />
+              </div>
               <p className="text-xs font-bold tracking-wider text-[#155eef]">
                 {step.number}
               </p>
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="mt-1 text-base font-bold text-slate-900">
                 {step.title}
               </h3>
-              <p className="text-sm leading-relaxed text-slate-500">
+              <p className="mt-1 text-sm leading-relaxed text-slate-500">
                 {step.description}
               </p>
             </div>
