@@ -15,9 +15,10 @@ All home page photos are stored locally in `frontend/public/images/` (never hotl
 - `card-shopping.jpg` — Boutique clothing store interior by **Clark Street Mercantile** on [Unsplash](https://images.unsplash.com/photo-1441986300917-64674bd600d8) (Unsplash License).
 - `card-travel.jpg` — Tropical beach ocean horizon for Travel category. Photo via [Unsplash](https://images.unsplash.com/photo-1507525428034-b723cf961d3e) (Unsplash License).
 
-## Profile Avatars (`frontend/public/images/`)
+## Profile Avatars & Editorial Illustrations (`frontend/public/images/`)
 
 - `avatar-male.jpg`, `avatar-female.jpg`, `avatar-other.jpg` — Locally generated portrait illustrations created for the CompareX profile avatar picker.
+- `step-needs.jpg`, `step-compare.jpg`, `step-choose.jpg` — Locally generated minimalist fintech spot illustrations for the "How CompareX works" section on the Home page.
 
 ## Bank Logos (`frontend/public/logos/`)
 
