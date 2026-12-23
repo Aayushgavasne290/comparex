@@ -41,6 +41,9 @@ export function AiFaqSection({
 
   const handleAsk = (rawQuestion: string) => {
     const trimmed = rawQuestion.trim();
+    if (!trimmed) {
+      return;
+    }
     if (!onAskQuestion) {
       setReply({
         question: trimmed,
@@ -115,7 +118,8 @@ export function AiFaqSection({
           />
           <button
             type="submit"
-            className="inline-flex items-center justify-center rounded-xl bg-[#155eef] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0940d1]"
+            disabled={!draftQuestion.trim()}
+            className="inline-flex items-center justify-center rounded-xl bg-[#155eef] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0940d1] disabled:cursor-not-allowed disabled:bg-blue-300"
           >
             Ask
           </button>
@@ -163,6 +167,7 @@ export function AiFaqSection({
               <button
                 type="button"
                 onClick={() => {
+                  setDraftQuestion('');
                   setReply(null);
                   setFaqHighlighted(false);
                 }}
