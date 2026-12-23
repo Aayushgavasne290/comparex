@@ -84,6 +84,7 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
   const [bestCombo, setBestCombo] = useState<BestTwoCardCombo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [selectedCard, setSelectedCard] = useState<CardMatchItem | null>(null);
 
   const inputRefs = useRef<Partial<Record<SpendKey, HTMLInputElement | null>>>(
@@ -127,7 +128,7 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [spend, cibilScore]);
+  }, [spend, cibilScore, retryCount]);
 
   const handleSpendChange = (key: SpendKey, rawValue: number) => {
     const clamped = Math.min(Math.max(Math.round(rawValue || 0), 0), 500000);
@@ -307,8 +308,18 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
       </section>
 
       {error && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
-          {error}
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setRetryCount((prev) => prev + 1)}
+            className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-100"
+          >
+            Retry
+          </button>
         </div>
       )}
 

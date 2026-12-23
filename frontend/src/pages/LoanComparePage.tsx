@@ -58,6 +58,7 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
   const [offers, setOffers] = useState<LoanOfferItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [selectedOffer, setSelectedOffer] = useState<LoanOfferItem | null>(
     null,
   );
@@ -117,7 +118,7 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [loanType, principal, tenureYears, cibilScore]);
+  }, [loanType, principal, tenureYears, cibilScore, retryCount]);
 
   const bestOffer = offers[0] ?? null;
   const maxTotalCost = useMemo(() => {
@@ -300,8 +301,18 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
 
         <div className="min-w-0 space-y-6">
           {error && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
-              {error}
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700"
+            >
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={() => setRetryCount((prev) => prev + 1)}
+                className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-100"
+              >
+                Retry
+              </button>
             </div>
           )}
 
