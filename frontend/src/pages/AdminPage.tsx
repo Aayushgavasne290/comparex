@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { AnnouncementsManager } from '../components/admin/AnnouncementsManager';
 import { Navbar } from '../components/Navbar';
 import { Alert } from '../components/ui/Alert';
 import { Card } from '../components/ui/Card';
@@ -46,9 +47,11 @@ export function AdminPage() {
         </Card>
 
         <Alert variant="success">
-          Role guard verification succeeded. Product management tools for FDs,
-          Loans, and Credit Cards will be added here in upcoming modules.
+          Role guard verification succeeded. Announcements management is active
+          below; product management tools will be added in upcoming modules.
         </Alert>
+
+        <AnnouncementsManager />
       </main>
     </div>
   );
