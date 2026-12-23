@@ -9,6 +9,7 @@ import {
   UserAvatar,
   useUserAvatar,
 } from './ui/UserAvatar';
+import { AnnouncementBanner } from './AnnouncementBanner';
 import { AvatarPickerDropdown } from './AvatarPickerDropdown';
 
 const NAV_ITEMS = [
@@ -98,7 +99,9 @@ export function Navbar() {
     }`;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur">
+    <>
+      <AnnouncementBanner />
+      <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link
           to="/dashboard"
@@ -290,5 +293,6 @@ export function Navbar() {
         </div>
       )}
     </header>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnnouncementBanner } from '../components/AnnouncementBanner';
 import { BankLogo } from '../components/fd/BankLogo';
 import { AnimeAvatar, getUserAvatar } from '../components/ui/AnimeAvatar';
 import { Card } from '../components/ui/Card';
@@ -105,6 +106,7 @@ export function FdComparePage() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900">
+      <AnnouncementBanner />
       {/* Top Public Comparison Navbar */}
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1340px] items-center justify-between gap-4 px-4 sm:px-6">
