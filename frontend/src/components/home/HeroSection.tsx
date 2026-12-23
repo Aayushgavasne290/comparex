@@ -146,6 +146,21 @@ export function HeroSection({
             Compare today&apos;s best financial products and make every rupee
             work harder for you.
           </p>
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            {[
+              'Quarterly FD compounding',
+              'Total borrowing cost EMI',
+              'Net card rewards',
+            ].map((tag) => (
+              <span
+                key={tag}
+                className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-slate-300"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
         </div>
 
         <div className="min-w-0">
