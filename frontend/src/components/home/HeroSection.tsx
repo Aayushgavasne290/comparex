@@ -69,6 +69,17 @@ export function HeroSection({
     highlights?.latestVerifiedAt ?? null,
     loading,
   );
+  const isVerified = Boolean(highlights?.latestVerifiedAt);
+  const badgeContainerClass = loading
+    ? 'border-slate-400/20 bg-slate-500/15 text-slate-200'
+    : isVerified
+      ? 'border-emerald-400/20 bg-emerald-500/15 text-emerald-300'
+      : 'border-amber-400/25 bg-amber-500/15 text-amber-200';
+  const badgeDotClass = loading
+    ? 'bg-slate-400'
+    : isVerified
+      ? 'bg-emerald-400'
+      : 'bg-amber-400';
 
   const stats = [
     {
@@ -101,10 +112,12 @@ export function HeroSection({
 
       <div className="relative z-10 grid items-center gap-8 lg:grid-cols-[1.2fr_0.95fr]">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-500/15 px-3.5 py-1 text-xs font-medium text-emerald-300">
+          <div
+            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-medium ${badgeContainerClass}`}
+          >
             <span
               aria-hidden="true"
-              className="h-2 w-2 rounded-full bg-emerald-400"
+              className={`h-2 w-2 rounded-full ${badgeDotClass}`}
             />
             <span>{badgeText}</span>
           </div>
