@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { Announcement } from './announcements/announcement.entity';
+import { AnnouncementsModule } from './announcements/announcements.module';
 import { AuthModule } from './auth/auth.module';
 import { OtpCode } from './auth/otp-code.entity';
 import { Bank } from './banks/bank.entity';
@@ -31,7 +33,15 @@ import { UsersModule } from './users/users.module';
         username: configService.get<string>('DB_USER', 'postgres'),
         password: configService.get<string>('DB_PASS', 'postgres'),
         database: configService.get<string>('DB_NAME', 'comparex'),
-        entities: [User, OtpCode, Bank, FdProduct, LoanProduct, CreditCard],
+        entities: [
+          User,
+          OtpCode,
+          Bank,
+          FdProduct,
+          LoanProduct,
+          CreditCard,
+          Announcement,
+        ],
         synchronize: configService.get<string>('NODE_ENV') !== 'production',
       }),
     }),
@@ -41,6 +51,7 @@ import { UsersModule } from './users/users.module';
     HomeModule,
     LoansModule,
     CardsModule,
+    AnnouncementsModule,
   ],
 })
 export class AppModule {}
