@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AiModule } from './ai/ai.module';
 import { Announcement } from './announcements/announcement.entity';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { AuthModule } from './auth/auth.module';
@@ -52,6 +53,7 @@ import { UsersModule } from './users/users.module';
     LoansModule,
     CardsModule,
     AnnouncementsModule,
+    AiModule,
   ],
 })
 export class AppModule {}

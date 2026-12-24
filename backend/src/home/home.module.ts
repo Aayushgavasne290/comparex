@@ -9,5 +9,6 @@ import { HomeService } from './home.service';
   imports: [TypeOrmModule.forFeature([Bank, FdProduct])],
   controllers: [HomeController],
   providers: [HomeService],
+  exports: [HomeService],
 })
 export class HomeModule {}
