@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { askCompareXAi } from '../api/ai';
 import { FaqAssistantAnswer } from '../utils/faqAssistant';
 
 export interface FaqItem {
@@ -26,10 +27,12 @@ export function AiFaqSection({
   const [openIndices, setOpenIndices] = useState<number[]>([0]);
   const [draftQuestion, setDraftQuestion] = useState('');
   const [faqHighlighted, setFaqHighlighted] = useState(false);
+  const [askingAi, setAskingAi] = useState(false);
   const [reply, setReply] = useState<{
     question: string;
     answered: boolean;
     message: string;
+    sourceLabel?: string;
   } | null>(null);
 
   const toggleFaqIndex = (idx: number) => {
@@ -39,36 +42,55 @@ export function AiFaqSection({
     );
   };
 
-  const handleAsk = (rawQuestion: string) => {
+  const handleAsk = async (rawQuestion: string) => {
     const trimmed = rawQuestion.trim();
-    if (!trimmed) {
+    if (!trimmed || askingAi) {
       return;
     }
-    if (!onAskQuestion) {
+
+    if (onAskQuestion) {
+      const result = onAskQuestion(trimmed);
+      if (result.answered) {
+        setReply({
+          question: trimmed,
+          answered: true,
+          message: result.message,
+          sourceLabel: 'Live Comparison Rules',
+        });
+        setFaqHighlighted(false);
+        return;
+      }
+    }
+
+    setAskingAi(true);
+    try {
+      const aiResult = await askCompareXAi({
+        question: trimmed,
+        pageContext: contextSummary,
+      });
+      setReply({
+        question: trimmed,
+        answered: true,
+        message: aiResult.answer,
+        sourceLabel:
+          aiResult.source === 'ollama'
+            ? `${aiResult.model} · Ollama`
+            : 'CompareX Knowledge',
+      });
+      setFaqHighlighted(false);
+    } catch {
+      const fallbackMessage = onAskQuestion
+        ? onAskQuestion(trimmed).message
+        : 'Could not reach the AI assistant right now. Please review the FAQs below:';
       setReply({
         question: trimmed,
         answered: false,
-        message:
-          'Interactive rules are not connected here yet. Please review the FAQs below:',
+        message: fallbackMessage,
       });
       setOpenIndices(faqs.map((_, idx) => idx));
       setFaqHighlighted(true);
-      return;
-    }
-
-    const result = onAskQuestion(trimmed);
-    setReply({
-      question: trimmed,
-      answered: result.answered,
-      message: result.message,
-    });
-
-    if (!result.answered) {
-      // Expand all FAQs so the user immediately sees the available answers.
-      setOpenIndices(faqs.map((_, idx) => idx));
-      setFaqHighlighted(true);
-    } else {
-      setFaqHighlighted(false);
+    } finally {
+      setAskingAi(false);
     }
   };
 
@@ -96,7 +118,7 @@ export function AiFaqSection({
         </div>
 
         <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-200">
-          Rule-Based Assistant · Instant Answers
+          Rules + Qwen 2.5 AI Fallback
         </span>
       </div>
 
@@ -118,10 +140,10 @@ export function AiFaqSection({
           />
           <button
             type="submit"
-            disabled={!draftQuestion.trim()}
+            disabled={!draftQuestion.trim() || askingAi}
             className="inline-flex items-center justify-center rounded-xl bg-[#155eef] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0940d1] disabled:cursor-not-allowed disabled:bg-blue-300"
           >
-            Ask
+            {askingAi ? 'Asking...' : 'Ask'}
           </button>
         </form>
 
@@ -157,11 +179,18 @@ export function AiFaqSection({
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                {reply.question && (
-                  <p className="text-xs font-semibold text-slate-500">
-                    Q: {reply.question}
-                  </p>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {reply.question && (
+                    <p className="text-xs font-semibold text-slate-500">
+                      Q: {reply.question}
+                    </p>
+                  )}
+                  {reply.sourceLabel && (
+                    <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#155eef] ring-1 ring-blue-200">
+                      {reply.sourceLabel}
+                    </span>
+                  )}
+                </div>
                 <p className="mt-1 text-sm leading-relaxed">{reply.message}</p>
               </div>
               <button
