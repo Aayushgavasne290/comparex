@@ -1,32 +1,113 @@
+import { FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  AiStatusResponse,
+  askCompareXAi,
+  getAiStatus,
+} from '../api/ai';
 import { Navbar } from '../components/Navbar';
 import { CompareXLogo } from '../components/ui/CompareXLogo';
 
-const PLANNED_CAPABILITIES = [
-  {
-    title: 'Loan & EMI explanations',
-    description:
-      'Break down interest vs principal, prepayment savings, and processing fee tradeoffs in plain language.',
-  },
-  {
-    title: 'Credit card reward matching',
-    description:
-      'Analyze your monthly dining, fuel, shopping, and travel mix against annual fees and cashback caps.',
-  },
-  {
-    title: 'CIBIL-aware guidance',
-    description:
-      'Suggest realistic lender tiers and practical steps to improve approval odds using your saved CIBIL score.',
-  },
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  source?: 'ollama' | 'local-knowledge';
+  model?: string;
+  matchedTopics?: string[];
+}
+
+const STARTER_QUESTIONS = [
+  "What are today's best rates on CompareX?",
+  'How does DICGC ₹5 lakh insurance work?',
+  'Why do I need a CIBIL score for loans and cards?',
+  'How are credit cards ranked by net benefit?',
+  'How do Fixed Deposit compounding calculations work?',
+  'How do announcements and notifications work?',
 ] as const;
 
+const WELCOME_MESSAGE: ChatMessage = {
+  id: 'welcome',
+  role: 'assistant',
+  content:
+    'Hi! I am the CompareX Assistant powered by Qwen 2.5 3B (with automatic grounded knowledge fallback). Ask me anything about Fixed Deposits, Loans & EMI, Credit Cards, CIBIL requirements, or live rates on CompareX.',
+  source: 'local-knowledge',
+  matchedTopics: ['About CompareX'],
+};
+
 export function AiAssistantPage() {
+  const [status, setStatus] = useState<AiStatusResponse | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
+  const [input, setInput] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getAiStatus()
+      .then((res) => {
+        if (active) setStatus(res);
+      })
+      .catch(() => {
+        if (active) setStatus(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const sendQuestion = async (rawQuestion: string) => {
+    const trimmed = rawQuestion.trim();
+    if (!trimmed || asking) return;
+
+    setError(null);
+    const userMsg: ChatMessage = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      content: trimmed,
+    };
+
+    setMessages((prev) => [...prev, userMsg]);
+    setInput('');
+    setAsking(true);
+
+    try {
+      const response = await askCompareXAi({
+        question: trimmed,
+        pageContext: 'ai-assistant',
+      });
+
+      const assistantMsg: ChatMessage = {
+        id: `a-${Date.now()}`,
+        role: 'assistant',
+        content: response.answer,
+        source: response.source,
+        model: response.model,
+        matchedTopics: response.matchedTopics,
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+    } catch {
+      setError(
+        'Could not reach the CompareX AI endpoint. Make sure the backend server is running.',
+      );
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    sendQuestion(input);
+  };
+
+  const isOllamaLive = Boolean(status?.ollamaAvailable);
+
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900">
       <Navbar />
 
-      <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-        <div className="relative overflow-hidden rounded-[24px] bg-[#0f172a] p-6 text-white shadow-xl sm:p-10">
+      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+        <section className="relative overflow-hidden rounded-[24px] bg-[#0f172a] p-6 text-white shadow-xl sm:p-8">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-[#2563eb]/25 blur-3xl"
@@ -35,51 +116,171 @@ export function AiAssistantPage() {
           <div className="relative z-10">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CompareXLogo theme="dark" size="md" />
-              <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-3.5 py-1 text-xs font-semibold text-blue-200">
-                <span className="h-2 w-2 rounded-full bg-blue-400" />
-                Open-Source AI · Coming Soon
+              <span
+                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-semibold ${
+                  isOllamaLive
+                    ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200'
+                    : 'border-amber-400/30 bg-amber-500/15 text-amber-200'
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    isOllamaLive ? 'bg-emerald-400' : 'bg-amber-400'
+                  }`}
+                />
+                {isOllamaLive
+                  ? `${status?.model ?? 'qwen2.5:3b'} · Ollama Live`
+                  : 'Grounded Knowledge Mode (Ollama offline)'}
               </span>
             </div>
 
-            <h1 className="mt-5 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+            <h1 className="mt-5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
               CompareX AI Assistant
             </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
-              We are reserving this space for an open-source AI model integration
-              that answers questions using your live FD, Loan, and Credit Card
-              comparisons.
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
+              Ask simple questions about CompareX tools, rates, FD compounding,
+              EMI calculations, CIBIL requirements, or credit card rewards.
             </p>
 
-            <div className="mt-7 grid gap-4 sm:grid-cols-3">
-              {PLANNED_CAPABILITIES.map((item) => (
+            {!isOllamaLive && status !== null && (
+              <p className="mt-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs text-slate-300">
+                Answering from the built-in CompareX knowledge base &amp; live DB
+                rates. To enable live local LLM responses, install Ollama and
+                run <code className="text-blue-300">ollama pull qwen2.5:3b</code>.
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section
+          aria-label="CompareX AI chat"
+          className="overflow-hidden rounded-[22px] border border-slate-200/90 bg-white shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5 sm:px-6">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Ask about CompareX
+            </p>
+            {messages.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMessages([WELCOME_MESSAGE]);
+                  setError(null);
+                }}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+              >
+                Clear chat
+              </button>
+            )}
+          </div>
+
+          <div className="max-h-[420px] space-y-4 overflow-y-auto p-5 sm:p-6">
+            {messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`flex ${
+                  msg.role === 'user' ? 'justify-end' : 'justify-start'
+                }`}
+              >
                 <div
-                  key={item.title}
-                  className="rounded-2xl border border-white/10 bg-white/[0.04] p-4"
+                  className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed sm:max-w-[80%] ${
+                    msg.role === 'user'
+                      ? 'bg-[#155eef] text-white'
+                      : 'border border-slate-200/80 bg-slate-50 text-slate-800'
+                  }`}
                 >
-                  <h2 className="text-sm font-semibold text-white">
-                    {item.title}
-                  </h2>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                    {item.description}
-                  </p>
+                  <p className="whitespace-pre-line">{msg.content}</p>
+
+                  {msg.role === 'assistant' &&
+                    (msg.source || (msg.matchedTopics?.length ?? 0) > 0) && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 pt-2 text-[10px]">
+                        <span className="rounded-full bg-white px-2 py-0.5 font-semibold text-slate-600 ring-1 ring-slate-200">
+                          {msg.source === 'ollama'
+                            ? `${msg.model ?? 'qwen2.5:3b'} · Ollama`
+                            : 'CompareX Knowledge'}
+                        </span>
+                        {msg.matchedTopics?.map((topic) => (
+                          <span
+                            key={topic}
+                            className="rounded-full bg-blue-50 px-2 py-0.5 font-medium text-[#155eef]"
+                          >
+                            {topic}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                 </div>
+              </div>
+            ))}
+
+            {asking && (
+              <div className="flex justify-start">
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500">
+                  Thinking...
+                </div>
+              </div>
+            )}
+          </div>
+
+          {error && (
+            <div className="mx-5 mb-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700 sm:mx-6">
+              {error}
+            </div>
+          )}
+
+          <div className="border-t border-slate-100 bg-slate-50/70 p-4 sm:p-5">
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              {STARTER_QUESTIONS.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={asking}
+                  onClick={() => sendQuestion(q)}
+                  className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 transition hover:border-[#155eef]/40 hover:bg-blue-50/60 hover:text-[#155eef] disabled:opacity-50"
+                >
+                  {q}
+                </button>
               ))}
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                to="/loans"
-                className="inline-flex items-center justify-center rounded-xl bg-[#155eef] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0940d1]"
+            <form
+              onSubmit={handleSubmit}
+              className="flex flex-col gap-2.5 sm:flex-row"
+            >
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                maxLength={400}
+                placeholder="Ask about FD compounding, DICGC limits, EMI, CIBIL, or cards..."
+                aria-label="Ask CompareX AI Assistant"
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#155eef] focus:outline-none focus:ring-2 focus:ring-[#155eef]/15"
+              />
+              <button
+                type="submit"
+                disabled={asking || input.trim().length < 2}
+                className="inline-flex items-center justify-center rounded-xl bg-[#155eef] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0940d1] disabled:cursor-not-allowed disabled:bg-blue-300"
               >
-                Explore Loans &amp; EMI
-              </Link>
-              <Link
-                to="/dashboard"
-                className="inline-flex items-center justify-center rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
-              >
-                Back to Home
-              </Link>
-            </div>
+                {asking ? 'Sending...' : 'Ask AI'}
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+          <span>
+            Sample rates and AI answers are for comparison guidance only.
+          </span>
+          <div className="flex items-center gap-3">
+            <Link to="/fd-compare" className="font-semibold text-[#155eef] hover:underline">
+              FD Rates
+            </Link>
+            <Link to="/loans" className="font-semibold text-[#155eef] hover:underline">
+              Loans &amp; EMI
+            </Link>
+            <Link to="/cards" className="font-semibold text-[#155eef] hover:underline">
+              Credit Cards
+            </Link>
           </div>
         </div>
       </main>
