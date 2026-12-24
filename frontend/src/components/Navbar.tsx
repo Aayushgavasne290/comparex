@@ -18,7 +18,7 @@ const NAV_ITEMS = [
   { label: 'Fixed Deposits', path: '/fd-compare' },
   { label: 'Loans & EMI', path: '/loans' },
   { label: 'Credit Cards', path: '/cards' },
-  { label: 'AI Assistant', path: '/ai-assistant', badge: 'Soon' },
+  { label: 'AI Assistant', path: '/ai-assistant', badge: 'AI' },
 ] as const;
 
 interface NavItemConfig {
