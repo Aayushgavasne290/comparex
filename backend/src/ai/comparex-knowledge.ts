@@ -152,6 +152,30 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
     summary:
       'Active announcements appear as a dismissible top banner (remembered per announcement ID) and inside the Navbar notification bell (which tracks unread items per user ID). You can choose a Male, Female, or Other avatar from the Navbar dropdown, and ADMIN users can create, toggle, edit, or delete announcements on /admin.',
   },
+  {
+    id: 'rbi-guidelines',
+    topic: 'RBI Consumer Rules, KFS & Grievance Redressal',
+    keywords: [
+      'rbi',
+      'guideline',
+      'guidelines',
+      'regulation',
+      'rule',
+      'rules',
+      'kfs',
+      'key fact statement',
+      'apr',
+      'foreclosure',
+      'prepayment',
+      'closure',
+      'ombudsman',
+      'cms',
+      'complaint',
+      'minimum due',
+    ],
+    summary:
+      'Under RBI guidelines, banks and NBFCs must provide a standardized Key Fact Statement (KFS) showing the all-in Annual Percentage Rate (APR) and fees before loan sanction, charge zero foreclosure or prepayment penalty on floating-rate individual home loans, and close credit cards within 7 working days of request (or pay Rs 500/day penalty if delayed without pending dues). Paying only the credit card minimum due triggers high interest on the full revolving balance. Every individual gets one free full CIBIL/credit report per calendar year, and unresolved bank/NBFC/card complaints over 30 days can be escalated to the RBI Integrated Ombudsman at cms.rbi.org.in.',
+  },
 ];
 
 export function searchKnowledgeBase(
