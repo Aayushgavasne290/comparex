@@ -1,7 +1,12 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HomeHighlightsResponse, HomeService } from '../home/home.service';
-import { KnowledgeEntry, searchKnowledgeBase } from './comparex-knowledge';
+import {
+  isCompareXBankingQuestion,
+  isGreetingQuestion,
+  KnowledgeEntry,
+  searchKnowledgeBase,
+} from './comparex-knowledge';
 import { AskAiDto } from './dto/ask-ai.dto';
 
 export interface AiStatusResponse {
@@ -56,6 +61,26 @@ export class AiService {
   }
 
   async ask(dto: AskAiDto): Promise<AskAiResponse> {
+    if (isGreetingQuestion(dto.question)) {
+      return {
+        answer:
+          'Hello! I am the CompareX Banking Assistant. Ask me basic questions about CompareX or banking products: Fixed Deposits & DICGC safety, Loans & EMI, Credit Card rewards, CIBIL score requirements, or RBI consumer guidelines.',
+        source: 'local-knowledge',
+        model: `${this.ollamaModel} (scoped assistant)`,
+        matchedTopics: ['About CompareX'],
+      };
+    }
+
+    if (!isCompareXBankingQuestion(dto.question, dto.pageContext)) {
+      return {
+        answer:
+          'I can only answer basic questions related to CompareX and banking topics (Fixed Deposits, Loans & EMI, Credit Cards, CIBIL score, and RBI guidelines). Please ask about CompareX tools, interest rates, eligibility, or banking rules—for example: "What are today\'s best rates?", "How is EMI calculated?", or "How does DICGC ₹5 lakh insurance work?"',
+        source: 'local-knowledge',
+        model: `${this.ollamaModel} (scope guard)`,
+        matchedTopics: [],
+      };
+    }
+
     const matchedEntries = searchKnowledgeBase(dto.question, 3);
     const matchedTopics = matchedEntries.map((entry) => entry.topic);
     const highlights = await this.safeGetHighlights();
@@ -149,9 +174,10 @@ export class AiService {
     }
 
     const systemPrompt = [
-      'You are the CompareX Assistant for an Indian banking product comparison website.',
-      'Answer simply, accurately, and concisely in 2 to 4 plain sentences.',
-      'Only rely on the verified CompareX facts and live data below; do not invent bank rates or unverified claims.',
+      'You are the CompareX Banking Assistant for an Indian banking product comparison website.',
+      'Strict Scope: ONLY answer basic questions about CompareX website features, Fixed Deposits, Loans & EMI, Credit Cards, CIBIL scores, and RBI consumer banking guidelines.',
+      'If the user asks anything unrelated to CompareX or banking (such as coding, general knowledge, sports, movies, recipes, or trivia), politely decline in one sentence and ask them to ask a CompareX or banking question.',
+      'Keep replies simple, basic, and accurate in 2 to 4 plain sentences using only the verified CompareX facts and live data below.',
       '',
       'CompareX Facts:',
       factsText,

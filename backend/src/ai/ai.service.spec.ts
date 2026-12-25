@@ -79,6 +79,31 @@ describe('AiService & CompareX Knowledge Base', () => {
     expect(result.answer).toContain('5%');
   });
 
+  it('declines off-topic non-banking questions without calling Ollama', async () => {
+    const fetchSpy = jest.fn();
+    global.fetch = fetchSpy as unknown as typeof fetch;
+
+    const result = await service.ask({
+      question: 'Give me a pasta food recipe and write Python bubble sort code.',
+    });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(result.source).toBe('local-knowledge');
+    expect(result.matchedTopics).toEqual([]);
+    expect(result.answer).toContain('only answer basic questions related to CompareX');
+  });
+
+  it('replies politely to basic greetings with banking scope guidance', async () => {
+    const fetchSpy = jest.fn();
+    global.fetch = fetchSpy as unknown as typeof fetch;
+
+    const result = await service.ask({ question: 'hello' });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(result.source).toBe('local-knowledge');
+    expect(result.answer).toContain('CompareX Banking Assistant');
+  });
+
   it('reports ollamaAvailable=false when /api/tags is unreachable', async () => {
     global.fetch = jest
       .fn()
