@@ -1,11 +1,20 @@
 import { Test } from '@nestjs/testing';
+import { CardsService } from '../cards/cards.service';
 import { HomeService } from '../home/home.service';
+import { LoanType } from '../loans/loan-product.entity';
+import { LoansService } from '../loans/loans.service';
 import { AiService } from './ai.service';
 import { searchKnowledgeBase } from './comparex-knowledge';
 
 describe('AiService & CompareX Knowledge Base', () => {
   const mockHomeService = {
     getHighlights: jest.fn(),
+  };
+  const mockLoansService = {
+    compareLoans: jest.fn(),
+  };
+  const mockCardsService = {
+    compareCards: jest.fn(),
   };
 
   let service: AiService;
@@ -22,10 +31,73 @@ describe('AiService & CompareX Knowledge Base', () => {
       recentUpdates: [],
     });
 
+    mockLoansService.compareLoans.mockImplementation(
+      async (query: { loanType: LoanType }) => ({
+        loanType: query.loanType,
+        amount: 3000000,
+        tenureMonths: 240,
+        cibilScore: null,
+        count: 1,
+        offers:
+          query.loanType === LoanType.HOME
+            ? [
+                {
+                  bankName: 'Bajaj Finance',
+                  interestRate: 8.15,
+                  processingFeePercent: 0,
+                  minCibilScore: 720,
+                },
+              ]
+            : query.loanType === LoanType.CAR
+              ? [
+                  {
+                    bankName: 'State Bank of India',
+                    interestRate: 8.75,
+                    processingFeePercent: 0,
+                    minCibilScore: 680,
+                  },
+                ]
+              : [
+                  {
+                    bankName: 'HDFC Bank',
+                    interestRate: 10.65,
+                    processingFeePercent: 1.25,
+                    minCibilScore: 730,
+                  },
+                ],
+      }),
+    );
+
+    mockCardsService.compareCards.mockResolvedValue({
+      monthlySpend: 50000,
+      annualSpend: 600000,
+      cibilScore: null,
+      count: 2,
+      cards: [
+        {
+          cardName: 'HDFC Millennia',
+          annualFee: 1000,
+          rewardRateDisplay: 'Up to 5.0%',
+          bestRewardLabel: 'Shopping',
+          minCibilScore: 720,
+        },
+        {
+          cardName: 'SBI Cashback Card',
+          annualFee: 999,
+          rewardRateDisplay: 'Up to 5.0%',
+          bestRewardLabel: 'Food & Shopping',
+          minCibilScore: 730,
+        },
+      ],
+      bestTwoCardCombo: null,
+    });
+
     const moduleRef = await Test.createTestingModule({
       providers: [
         AiService,
         { provide: HomeService, useValue: mockHomeService },
+        { provide: LoansService, useValue: mockLoansService },
+        { provide: CardsService, useValue: mockCardsService },
       ],
     }).compile();
 
@@ -77,6 +149,38 @@ describe('AiService & CompareX Knowledge Base', () => {
     expect(result.answer).toContain('7.65%');
     expect(result.answer).toContain('8.15%');
     expect(result.answer).toContain('5%');
+  });
+
+  it('matches specialized RBI rules for loans and credit cards', () => {
+    const rbiLoanMatches = searchKnowledgeBase(
+      'What are RBI KFS and foreclosure rules for home loans?',
+      2,
+    );
+    expect(rbiLoanMatches[0].id).toBe('rbi-guidelines');
+
+    const rbiCardMatches = searchKnowledgeBase(
+      'What is the RBI 7 day credit card closure rule and minimum due rule?',
+      2,
+    );
+    expect(rbiCardMatches[0].id).toBe('rbi-card-rules');
+  });
+
+  it('includes live database loan and credit card offers in fallback and Ollama prompt', async () => {
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(new Error('connect ECONNREFUSED')) as unknown as typeof fetch;
+
+    const loanResult = await service.ask({
+      question: 'Which bank offers the lowest home loan rate?',
+    });
+    expect(loanResult.answer).toContain('Bajaj Finance 8.15%');
+    expect(loanResult.answer).toContain('CIBIL 720+');
+
+    const cardResult = await service.ask({
+      question: 'Which credit cards have the highest cashback on CompareX?',
+    });
+    expect(cardResult.answer).toContain('HDFC Millennia');
+    expect(cardResult.answer).toContain('SBI Cashback Card');
   });
 
   it('declines off-topic non-banking questions without calling Ollama', async () => {
