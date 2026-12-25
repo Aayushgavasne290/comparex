@@ -183,29 +183,39 @@ describe('AiService & CompareX Knowledge Base', () => {
     expect(cardResult.answer).toContain('SBI Cashback Card');
   });
 
-  it('declines off-topic non-banking questions without calling Ollama', async () => {
-    const fetchSpy = jest.fn();
+  it('passes general and personal finance questions openly to Ollama Qwen for natural human replies', async () => {
+    const fetchSpy = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        message: {
+          content:
+            'Hey! A simple way to start saving is setting aside 20% of your monthly income into a high-yield FD first.',
+        },
+      }),
+    });
     global.fetch = fetchSpy as unknown as typeof fetch;
 
     const result = await service.ask({
-      question: 'Give me a pasta food recipe and write Python bubble sort code.',
+      question: 'How should a beginner start saving monthly?',
     });
 
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(result.source).toBe('local-knowledge');
-    expect(result.matchedTopics).toEqual([]);
-    expect(result.answer).toContain('only answer basic questions related to CompareX');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(result.source).toBe('ollama');
+    expect(result.answer).toContain('saving');
   });
 
-  it('replies politely to basic greetings with banking scope guidance', async () => {
-    const fetchSpy = jest.fn();
-    global.fetch = fetchSpy as unknown as typeof fetch;
+  it('replies warmly in human form to greetings and thanks when Ollama is offline', async () => {
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(new Error('connect ECONNREFUSED')) as unknown as typeof fetch;
 
-    const result = await service.ask({ question: 'hello' });
+    const greetResult = await service.ask({ question: 'hello' });
+    expect(greetResult.source).toBe('local-knowledge');
+    expect(greetResult.answer).toContain('happy to help');
 
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(result.source).toBe('local-knowledge');
-    expect(result.answer).toContain('CompareX Banking Assistant');
+    const thanksResult = await service.ask({ question: 'thanks!' });
+    expect(thanksResult.source).toBe('local-knowledge');
+    expect(thanksResult.answer).toContain('welcome');
   });
 
   it('reports ollamaAvailable=false when /api/tags is unreachable', async () => {
