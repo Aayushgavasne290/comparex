@@ -30,7 +30,7 @@ const WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
   content:
-    'Hi! I am the CompareX Banking Assistant powered by Qwen 2.5 3B. I only answer basic questions about CompareX tools and banking topics—Fixed Deposits, Loans & EMI, Credit Cards, CIBIL scores, and RBI consumer guidelines.',
+    "Hey there! I'm your CompareX assistant powered by Qwen 2.5 3B. Chat with me naturally about Fixed Deposits, Loans & EMI, Credit Cards, CIBIL scores, RBI rules, or general money questions—happy to help!",
   source: 'local-knowledge',
   matchedTopics: ['About CompareX'],
 };
@@ -135,12 +135,11 @@ export function AiAssistantPage() {
             </div>
 
             <h1 className="mt-5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              CompareX Banking AI Assistant
+              CompareX AI Assistant
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
-              Ask simple questions about CompareX features, Fixed Deposits, Loans
-              &amp; EMI, Credit Cards, CIBIL rules, or RBI consumer guidelines.
-              Off-topic non-banking questions are politely declined.
+              Ask naturally about CompareX rates, Fixed Deposits, Loans &amp;
+              EMI, Credit Cards, RBI rules, or general financial guidance.
             </p>
 
             {!isOllamaLive && status !== null && (
