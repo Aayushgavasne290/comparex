@@ -186,7 +186,7 @@ export function AuthLayout({
               <path d="M18 18v-7" />
               <polygon points="12 2 20 7 4 7" />
             </svg>
-            <span>Compare FD Rates Free (No Login Required)</span>
+            <span>Compare FD Rates Free</span>
           </Link>
 
           {/* Form Heading */}

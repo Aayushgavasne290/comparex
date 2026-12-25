@@ -126,7 +126,7 @@ export function FdComparePage() {
               onClick={() => setActiveTopTab('FD')}
               className={topTabClass('FD')}
             >
-              Compare FD Rates Free (No Login Required)
+              Compare FD Rates Free
             </button>
             <Link to="/loans" className={topTabClass('LOANS')}>
               Loans &amp; EMI
@@ -165,7 +165,7 @@ export function FdComparePage() {
             onClick={() => setActiveTopTab('FD')}
             className={topTabClass('FD')}
           >
-            FD Rates (No Login)
+            FD Rates
           </button>
           <Link to="/loans" className={topTabClass('LOANS')}>
             Loans &amp; EMI
