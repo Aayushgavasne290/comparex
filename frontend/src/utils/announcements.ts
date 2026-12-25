@@ -4,6 +4,7 @@ import {
   AnnouncementType,
   fetchActiveAnnouncements,
 } from '../api/announcements';
+import { RBI_NOTIFICATION_UPDATES } from '../data/rbiGuidelines';
 
 const DISMISS_PREFIX = 'comparex_announcement_dismissed_';
 const LAST_SEEN_PREFIX = 'comparex_announcements_seen_';
@@ -124,6 +125,25 @@ export function formatRelativeTime(isoDate: string): string {
   });
 }
 
+function mergeWithRbiUpdates(apiItems: AnnouncementItem[]): AnnouncementItem[] {
+  const seenTitles = new Set<string>();
+  const merged: AnnouncementItem[] = [];
+
+  for (const item of [...apiItems, ...RBI_NOTIFICATION_UPDATES]) {
+    const key = item.title.trim().toLowerCase();
+    if (seenTitles.has(key)) continue;
+    seenTitles.add(key);
+    merged.push(item);
+  }
+
+  return merged
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+    .slice(0, 10);
+}
+
 export function useActiveAnnouncements() {
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [revision, setRevision] = useState(0);
@@ -135,12 +155,12 @@ export function useActiveAnnouncements() {
       try {
         const items = await fetchActiveAnnouncements();
         if (active) {
-          setAnnouncements(items);
+          setAnnouncements(mergeWithRbiUpdates(items));
         }
       } catch {
-        // Fail silently when announcements API is unavailable.
+        // Keep curated RBI alerts visible without crashing when API is down.
         if (active) {
-          setAnnouncements([]);
+          setAnnouncements(mergeWithRbiUpdates([]));
         }
       }
     };

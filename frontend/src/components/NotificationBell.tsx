@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ANNOUNCEMENT_TYPE_STYLES,
   formatRelativeTime,
@@ -182,9 +183,16 @@ export function NotificationBell({
 
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <p className="truncate text-xs font-bold text-slate-900">
-                            {item.title}
-                          </p>
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            {item.id.startsWith('rbi-') && (
+                              <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#155eef]">
+                                RBI
+                              </span>
+                            )}
+                            <p className="truncate text-xs font-bold text-slate-900">
+                              {item.title}
+                            </p>
+                          </div>
                           <span className="shrink-0 text-[10px] font-medium text-slate-400">
                             {formatRelativeTime(item.createdAt)}
                           </span>
@@ -199,6 +207,16 @@ export function NotificationBell({
               })}
             </ul>
           )}
+
+          <div className="mt-2 border-t border-slate-100 pt-2 text-center">
+            <Link
+              to="/dashboard#rbi-guidelines"
+              onClick={() => setOpen(false)}
+              className="text-xs font-semibold text-[#155eef] hover:underline"
+            >
+              View RBI rules &amp; consumer guidelines →
+            </Link>
+          </div>
         </div>
       )}
     </div>
