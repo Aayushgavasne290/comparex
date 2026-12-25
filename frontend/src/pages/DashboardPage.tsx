@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { fetchHomeHighlights, HomeHighlights } from '../api/home';
 import { HeroSection } from '../components/home/HeroSection';
 import { LowerSection } from '../components/home/LowerSection';
+import { RbiGuidelinesSection } from '../components/home/RbiGuidelinesSection';
 import { SupportedBanksStrip } from '../components/home/SupportedBanksStrip';
 import { ToolkitSection } from '../components/home/ToolkitSection';
 import { Navbar } from '../components/Navbar';
@@ -10,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const location = useLocation();
   const { avatarChoice } = useUserAvatar(user?.id);
 
   const [highlights, setHighlights] = useState<HomeHighlights | null>(null);
@@ -43,6 +46,13 @@ export function DashboardPage() {
       active = false;
     };
   }, [loadHighlights]);
+
+  useEffect(() => {
+    if (location.hash === '#rbi-guidelines') {
+      const target = document.getElementById('rbi-guidelines');
+      target?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [location.hash]);
 
   if (!user) {
     return null;
@@ -84,6 +94,8 @@ export function DashboardPage() {
           updates={highlights?.recentUpdates ?? []}
           loading={loading}
         />
+
+        <RbiGuidelinesSection />
 
         <footer className="pb-4 pt-1 text-center text-xs text-slate-400">
           Sample rates for comparison only. Verify final terms with the
