@@ -5,7 +5,6 @@ import { HomeHighlightsResponse, HomeService } from '../home/home.service';
 import { LoanType } from '../loans/loan-product.entity';
 import { LoanOfferItem, LoansService } from '../loans/loans.service';
 import {
-  isCompareXBankingQuestion,
   isGreetingQuestion,
   KnowledgeEntry,
   searchKnowledgeBase,
@@ -71,26 +70,6 @@ export class AiService {
   }
 
   async ask(dto: AskAiDto): Promise<AskAiResponse> {
-    if (isGreetingQuestion(dto.question)) {
-      return {
-        answer:
-          'Hello! I am the CompareX Banking Assistant. Ask me basic questions about CompareX or banking products: Fixed Deposits & DICGC safety, Loans & EMI, Credit Card rewards, CIBIL score requirements, or RBI consumer guidelines.',
-        source: 'local-knowledge',
-        model: `${this.ollamaModel} (scoped assistant)`,
-        matchedTopics: ['About CompareX'],
-      };
-    }
-
-    if (!isCompareXBankingQuestion(dto.question, dto.pageContext)) {
-      return {
-        answer:
-          'I can only answer basic questions related to CompareX and banking topics (Fixed Deposits, Loans & EMI, Credit Cards, CIBIL score, and RBI guidelines). Please ask about CompareX tools, interest rates, eligibility, or banking rules—for example: "What are today\'s best rates?", "How is EMI calculated?", or "How does DICGC ₹5 lakh insurance work?"',
-        source: 'local-knowledge',
-        model: `${this.ollamaModel} (scope guard)`,
-        matchedTopics: [],
-      };
-    }
-
     const matchedEntries = searchKnowledgeBase(dto.question, 3);
     const matchedTopics = matchedEntries.map((entry) => entry.topic);
     const [highlights, snapshots] = await Promise.all([
@@ -190,10 +169,9 @@ export class AiService {
     }
 
     const systemPrompt = [
-      'You are the CompareX Banking Assistant for an Indian banking product comparison website.',
-      'Strict Scope: ONLY answer basic questions about CompareX website features, Fixed Deposits, Loans & EMI, Credit Cards, CIBIL scores, and RBI consumer banking guidelines.',
-      'If the user asks anything unrelated to CompareX or banking, politely decline in one sentence and ask them to ask a CompareX or banking question.',
-      'Keep replies simple, basic, and accurate in 2 to 4 plain sentences using only the verified CompareX facts and live database products below.',
+      'You are a warm, friendly human-like financial assistant for CompareX, an Indian banking product comparison website.',
+      'Speak naturally like a helpful human advisor—conversational, clear, and easy to understand in 2 to 5 concise sentences.',
+      'Feel free to answer any question naturally (greetings, personal finance questions, or general questions), and whenever banking, FDs, loans, EMIs, credit cards, CIBIL scores, RBI rules, or CompareX features come up, use the verified CompareX facts and live database numbers below without making up bank rates.',
       '',
       'CompareX Facts & RBI Guidelines:',
       factsText,
@@ -220,7 +198,7 @@ export class AiService {
         body: JSON.stringify({
           model: this.ollamaModel,
           stream: false,
-          options: { temperature: 0.2 },
+          options: { temperature: 0.45 },
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: dto.question },
@@ -248,9 +226,18 @@ export class AiService {
     highlights: HomeHighlightsResponse | null,
     snapshots: LiveProductSnapshots,
   ): string {
+    const lower = question.toLowerCase().trim();
+
+    if (isGreetingQuestion(question)) {
+      return "Hey there! I'm doing great and happy to help you out. Ask me anything about comparing Fixed Deposits, planning Loan EMIs, picking the right Credit Card, checking CIBIL rules, or RBI banking safeguards on CompareX.";
+    }
+
+    if (/^(thanks|thank you|thx|ok|okay|cool|nice|great|awesome)[!.\s]*$/i.test(lower)) {
+      return "You're very welcome! Let me know anytime if you want help comparing rates, checking loan EMIs, or finding the best card for your monthly spend.";
+    }
+
     const primary = matchedEntries[0];
     const secondary = matchedEntries[1];
-    const lower = question.toLowerCase();
 
     const asksAboutRates =
       lower.includes('rate') ||
@@ -291,16 +278,20 @@ export class AiService {
         rateParts.push(`Credit card cashback up to ${highlights.bestCashbackRate}%`);
       }
       if (rateParts.length > 0) {
-        parts.push(`Current CompareX database highlights: ${rateParts.join(' · ')}.`);
+        parts.push(
+          `Right now on CompareX, here are the top numbers: ${rateParts.join(' · ')}.`,
+        );
       }
     }
 
     if (asksAboutLoans && snapshots.loanLines.length > 0) {
-      parts.push(snapshots.loanLines.join(' | ') + '.');
+      parts.push(
+        `Looking at our current lender offers: ${snapshots.loanLines.join(' | ')}.`,
+      );
     }
 
     if (asksAboutCards && snapshots.cardLine) {
-      parts.push(snapshots.cardLine + '.');
+      parts.push(`Here is what our card lineup looks like: ${snapshots.cardLine}.`);
     }
 
     if (primary) {
