@@ -13,9 +13,13 @@ export interface RbiGuidelineRule {
   title: string;
   summary: string;
   highlights: readonly string[];
+  pdfUrl: string;
   officialLabel: string;
   officialUrl: string;
 }
+
+export const RBI_HANDBOOK_PDF_URL =
+  '/docs/rbi-consumer-guidelines-handbook.pdf';
 
 export const RBI_GUIDELINES: readonly RbiGuidelineRule[] = [
   {
@@ -30,6 +34,7 @@ export const RBI_GUIDELINES: readonly RbiGuidelineRule[] = [
       'NBFC fixed deposits are not DICGC-insured—verify credit ratings like AAA/AA+.',
       'Check quarterly compounding and premature withdrawal penalty before locking in.',
     ],
+    pdfUrl: '/docs/rbi-deposit-dicgc-guidelines.pdf',
     officialLabel: 'DICGC Official Guide',
     officialUrl: 'https://www.dicgc.org.in/',
   },
@@ -45,6 +50,7 @@ export const RBI_GUIDELINES: readonly RbiGuidelineRule[] = [
       'Compare total borrowing cost (EMI + processing fee), not headline rate alone.',
       'Penal charges for late payment cannot be capitalized or compounded.',
     ],
+    pdfUrl: '/docs/rbi-loan-kfs-guidelines.pdf',
     officialLabel: 'RBI Consumer Guidelines',
     officialUrl: 'https://www.rbi.org.in/',
   },
@@ -60,6 +66,7 @@ export const RBI_GUIDELINES: readonly RbiGuidelineRule[] = [
       'Unwanted cards activated without consent face reversal plus twice the charges billed.',
       'Report unauthorized transactions immediately to limit liability under RBI rules.',
     ],
+    pdfUrl: '/docs/rbi-credit-card-rules.pdf',
     officialLabel: 'RBI Card Master Direction',
     officialUrl: 'https://www.rbi.org.in/',
   },
@@ -75,6 +82,7 @@ export const RBI_GUIDELINES: readonly RbiGuidelineRule[] = [
       'Credit bureaus must resolve disputed CIBIL errors within 30 days.',
       'Escalate unresolved bank complaints (after 30 days) free on RBI CMS.',
     ],
+    pdfUrl: '/docs/rbi-credit-report-ombudsman-guide.pdf',
     officialLabel: 'RBI Complaint Portal (CMS)',
     officialUrl: 'https://cms.rbi.org.in/',
   },
