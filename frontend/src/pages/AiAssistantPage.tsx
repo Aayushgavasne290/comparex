@@ -21,16 +21,16 @@ const STARTER_QUESTIONS = [
   "What are today's best rates on CompareX?",
   'How does DICGC ₹5 lakh insurance work?',
   'Why do I need a CIBIL score for loans and cards?',
+  'What are RBI Key Fact Statement (KFS) loan rules?',
   'How are credit cards ranked by net benefit?',
   'How do Fixed Deposit compounding calculations work?',
-  'How do announcements and notifications work?',
 ] as const;
 
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
   content:
-    'Hi! I am the CompareX Assistant powered by Qwen 2.5 3B (with automatic grounded knowledge fallback). Ask me anything about Fixed Deposits, Loans & EMI, Credit Cards, CIBIL requirements, or live rates on CompareX.',
+    'Hi! I am the CompareX Banking Assistant powered by Qwen 2.5 3B. I only answer basic questions about CompareX tools and banking topics—Fixed Deposits, Loans & EMI, Credit Cards, CIBIL scores, and RBI consumer guidelines.',
   source: 'local-knowledge',
   matchedTopics: ['About CompareX'],
 };
@@ -135,11 +135,12 @@ export function AiAssistantPage() {
             </div>
 
             <h1 className="mt-5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              CompareX AI Assistant
+              CompareX Banking AI Assistant
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
-              Ask simple questions about CompareX tools, rates, FD compounding,
-              EMI calculations, CIBIL requirements, or credit card rewards.
+              Ask simple questions about CompareX features, Fixed Deposits, Loans
+              &amp; EMI, Credit Cards, CIBIL rules, or RBI consumer guidelines.
+              Off-topic non-banking questions are politely declined.
             </p>
 
             {!isOllamaLive && status !== null && (
