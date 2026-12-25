@@ -9,5 +9,6 @@ import { LoansService } from './loans.service';
   imports: [TypeOrmModule.forFeature([Bank, LoanProduct])],
   controllers: [LoansController],
   providers: [LoansService],
+  exports: [LoansService],
 })
 export class LoansModule {}

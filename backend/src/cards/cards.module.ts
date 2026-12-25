@@ -9,5 +9,6 @@ import { CreditCard } from './credit-card.entity';
   imports: [TypeOrmModule.forFeature([Bank, CreditCard])],
   controllers: [CardsController],
   providers: [CardsService],
+  exports: [CardsService],
 })
 export class CardsModule {}
