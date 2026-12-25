@@ -19,9 +19,18 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'tools',
       'about',
       'help',
+      'banks',
+      'sbi',
+      'hdfc',
+      'icici',
+      'axis',
+      'kotak',
+      'bajaj',
+      'baroda',
+      'dashboard',
     ],
     summary:
-      'CompareX is a banking product comparison platform covering Fixed Deposits (/fd-compare), Loans & EMI (/loans), and Credit Cards (/cards). After signing in, the Home dashboard (/dashboard) shows live best rates from PostgreSQL, recent rate updates, and quick links to all three tools.',
+      'CompareX is an Indian banking product comparison platform covering Fixed Deposits (/fd-compare), Loans & EMI (/loans), and Credit Cards (/cards) across leading institutions like SBI, HDFC Bank, ICICI Bank, Axis Bank, Kotak Mahindra, Bank of Baroda, and Bajaj Finance. After signing in, the Home dashboard (/dashboard) shows live best rates, recent updates, RBI consumer rule cards with downloadable PDFs, and quick links to all three tools.',
   },
   {
     id: 'fd-compounding',
@@ -37,9 +46,14 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'bank',
       'deposit',
       'fd-compare',
+      'interest',
+      'principal',
+      'tenure',
+      'crisil',
+      'icra',
     ],
     summary:
-      'The Fixed Deposit tool (/fd-compare) is public and requires no login. It compares 17 leading Indian banks and NBFCs using quarterly compounding: Maturity = Principal * (1 + r / (100 * 4))^(4 * years). You can toggle Regular vs Senior Citizen rates and filter by Public Bank, Private Bank, or NBFC.',
+      'The Fixed Deposit tool (/fd-compare) compares leading Indian banks and NBFCs using quarterly compounding: Maturity = Principal * (1 + r / (100 * 4))^(4 * years). You can toggle Regular vs Senior Citizen rates and filter by Public Bank, Private Bank, or NBFC.',
   },
   {
     id: 'dicgc',
@@ -172,11 +186,193 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'cms',
       'complaint',
       'minimum due',
+      'pdf',
+      'handbook',
+      'download',
     ],
     summary:
-      'Under RBI guidelines, banks and NBFCs must provide a standardized Key Fact Statement (KFS) showing the all-in Annual Percentage Rate (APR) and fees before loan sanction, charge zero foreclosure or prepayment penalty on floating-rate individual home loans, and close credit cards within 7 working days of request (or pay Rs 500/day penalty if delayed without pending dues). Paying only the credit card minimum due triggers high interest on the full revolving balance. Every individual gets one free full CIBIL/credit report per calendar year, and unresolved bank/NBFC/card complaints over 30 days can be escalated to the RBI Integrated Ombudsman at cms.rbi.org.in.',
+      'Under RBI guidelines, banks and NBFCs must provide a standardized Key Fact Statement (KFS) showing the all-in Annual Percentage Rate (APR) and fees before loan sanction, charge zero foreclosure or prepayment penalty on floating-rate individual home loans, and close credit cards within 7 working days of request (or pay Rs 500/day penalty if delayed without pending dues). Paying only the credit card minimum due triggers high interest on the full revolving balance. Every individual gets one free full CIBIL/credit report per calendar year, unresolved complaints over 30 days can be escalated to the RBI Integrated Ombudsman at cms.rbi.org.in, and downloadable RBI summary PDFs are available in the RBI section on the Home page.',
   },
 ];
+
+const GREETING_PATTERNS = [
+  /^(hi|hello|hey|hii+|namaste|good morning|good afternoon|good evening)[!.\s]*$/i,
+  /^(who are you|what are you|what can you do|how can you help|help|menu)[?!.\s]*$/i,
+];
+
+const BANKING_AND_PROJECT_TERMS = [
+  'comparex',
+  'website',
+  'platform',
+  'dashboard',
+  'fd-compare',
+  'announcement',
+  'announcements',
+  'notification',
+  'notifications',
+  'bell',
+  'banner',
+  'avatar',
+  'otp',
+  'login',
+  'register',
+  'signup',
+  'forgot password',
+  'handbook',
+  'pdf',
+  'bank',
+  'banks',
+  'banking',
+  'fd',
+  'fds',
+  'fixed deposit',
+  'fixed deposits',
+  'deposit',
+  'deposits',
+  'maturity',
+  'compounding',
+  'dicgc',
+  'nbfc',
+  'nbfcs',
+  'senior citizen',
+  'crisil',
+  'icra',
+  'savings',
+  'interest',
+  'rate',
+  'rates',
+  'apr',
+  'repo',
+  'principal',
+  'tenure',
+  'loan',
+  'loans',
+  'emi',
+  'emis',
+  'home loan',
+  'vehicle loan',
+  'car loan',
+  'personal loan',
+  'mortgage',
+  'borrow',
+  'borrowing',
+  'lender',
+  'lenders',
+  'processing fee',
+  'foreclosure',
+  'prepayment',
+  'kfs',
+  'key fact statement',
+  'penal charge',
+  'penal charges',
+  'credit card',
+  'credit cards',
+  'debit card',
+  'card',
+  'cards',
+  'cashback',
+  'reward',
+  'rewards',
+  'annual fee',
+  'net benefit',
+  'break-even',
+  'breakeven',
+  'two-card',
+  'minimum due',
+  'credit limit',
+  'billing cycle',
+  'grace period',
+  'millennia',
+  'supercard',
+  'atlas',
+  'lounge',
+  'cibil',
+  'credit score',
+  'credit report',
+  'credit bureau',
+  'experian',
+  'equifax',
+  'crif',
+  'rbi',
+  'reserve bank',
+  'ombudsman',
+  'cms',
+  'guideline',
+  'guidelines',
+  'regulation',
+  'regulations',
+  'sbi',
+  'state bank',
+  'hdfc',
+  'icici',
+  'axis',
+  'kotak',
+  'bajaj',
+  'shriram',
+  'baroda',
+  'bob',
+  'pnb',
+  'indusind',
+  'rupee',
+  'rupees',
+  'inr',
+  'lakh',
+  'crore',
+  'finance',
+  'financial',
+  'fee',
+  'fees',
+  'repay',
+  'repayment',
+];
+
+const CONTEXTUAL_SPEND_TERMS = [
+  'food',
+  'dining',
+  'fuel',
+  'shopping',
+  'travel',
+];
+
+function containsTerm(text: string, term: string): boolean {
+  if (term.includes(' ') || term.includes('-')) {
+    return text.includes(term);
+  }
+  const pattern = new RegExp(`\\b${term}\\b`, 'i');
+  return pattern.test(text);
+}
+
+export function isGreetingQuestion(question: string): boolean {
+  const trimmed = question.trim();
+  if (!trimmed) {
+    return false;
+  }
+  return GREETING_PATTERNS.some((pattern) => pattern.test(trimmed));
+}
+
+export function isCompareXBankingQuestion(
+  question: string,
+  pageContext?: string,
+): boolean {
+  const normalized = question.toLowerCase().trim();
+  if (!normalized) {
+    return false;
+  }
+
+  if (BANKING_AND_PROJECT_TERMS.some((term) => containsTerm(normalized, term))) {
+    return true;
+  }
+
+  const contextLower = (pageContext ?? '').toLowerCase();
+  if (
+    contextLower.includes('card') &&
+    CONTEXTUAL_SPEND_TERMS.some((term) => containsTerm(normalized, term))
+  ) {
+    return true;
+  }
+
+  return false;
+}
 
 export function searchKnowledgeBase(
   question: string,
@@ -192,9 +388,9 @@ export function searchKnowledgeBase(
   const scored = COMPAREX_KNOWLEDGE_BASE.map((entry) => {
     let score = 0;
     for (const kw of entry.keywords) {
-      if (normalized.includes(kw)) {
+      if (containsTerm(normalized, kw)) {
         score += kw.includes(' ') ? 4 : 3;
-      } else if (words.some((word) => kw.includes(word))) {
+      } else if (words.some((word) => word === kw || kw.startsWith(word))) {
         score += 1;
       }
     }
@@ -204,7 +400,7 @@ export function searchKnowledgeBase(
     .sort((a, b) => b.score - a.score);
 
   if (scored.length === 0) {
-    return COMPAREX_KNOWLEDGE_BASE.slice(0, limit);
+    return [COMPAREX_KNOWLEDGE_BASE[0]];
   }
 
   return scored.slice(0, limit).map((item) => item.entry);
