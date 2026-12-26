@@ -1,3 +1,148 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* CompareX interactive illustration hover & gauge transitions */
+.cx-hero-card1,
+.cx-hero-card2,
+.cx-hero-check,
+.cx-hero-dot,
+.cx-fd-leaf1,
+.cx-fd-leaf2,
+.cx-fd-bar1,
+.cx-fd-bar2,
+.cx-fd-bar3,
+.cx-fd-coin,
+.cx-loan-beam,
+.cx-loan-key,
+.cx-loan-car,
+.cx-card-back,
+.cx-card-front,
+.cx-card-star,
+.cx-card-coin,
+.cx-cibil-badge,
+.cx-ai-bubble,
+.cx-ai-spark1,
+.cx-ai-spark2,
+.cx-emp-glass,
+.cx-emp-dot1,
+.cx-emp-dot2,
+.cx-bell-body,
+.cx-bell-spark,
+.cx-bell-check,
+.cx-err-left,
+.cx-err-right,
+.cx-err-cloud,
+.cx-404-pin,
+.cx-404-coin,
+.cx-adm-drawer,
+.cx-adm-clip {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+}
+
+.cx-hero-arm,
+.cx-ai-dot1,
+.cx-ai-dot2,
+.cx-ai-dot3 {
+  transition: transform 0.38s ease;
+}
+
+.cx-cibil-needle {
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: 196px 214px;
+}
+
+.cx-loan-beam {
+  transform: rotate(-6deg);
+  transform-origin: 238px 150px;
+}
+
+.cx-card-back {
+  transform: rotate(-9deg);
+  transform-origin: 270px 210px;
+}
+
+.cx-card-front {
+  transform: rotate(5deg);
+  transform-origin: 270px 210px;
+}
+
+.cx-illus:hover .cx-hero-card1,
+.group:hover .cx-illus .cx-hero-card1 { transform: translateY(-7px); }
+.cx-illus:hover .cx-hero-card2,
+.group:hover .cx-illus .cx-hero-card2 { transform: translate(5px, -4px); }
+.cx-illus:hover .cx-hero-check,
+.group:hover .cx-illus .cx-hero-check { transform: scale(1.1) translateY(-4px); transform-origin: 536px 92px; }
+.cx-illus:hover .cx-hero-dot,
+.group:hover .cx-illus .cx-hero-dot { opacity: 1; transform: scale(1.25); transform-origin: center; }
+.cx-illus:hover .cx-hero-arm,
+.group:hover .cx-illus .cx-hero-arm { transform: rotate(-4deg); transform-origin: 334px 206px; }
+
+.cx-illus:hover .cx-fd-leaf1,
+.group:hover .cx-illus .cx-fd-leaf1 { transform: rotate(-8deg) scale(1.06); transform-origin: 242px 148px; }
+.cx-illus:hover .cx-fd-leaf2,
+.group:hover .cx-illus .cx-fd-leaf2 { transform: rotate(9deg) scale(1.06); transform-origin: 242px 136px; }
+.cx-illus:hover .cx-fd-bar1,
+.group:hover .cx-illus .cx-fd-bar1 { transform: scaleY(1.12); transform-origin: 316px 256px; }
+.cx-illus:hover .cx-fd-bar2,
+.group:hover .cx-illus .cx-fd-bar2 { transform: scaleY(1.14); transform-origin: 350px 256px; }
+.cx-illus:hover .cx-fd-bar3,
+.group:hover .cx-illus .cx-fd-bar3 { transform: scaleY(1.16); transform-origin: 384px 256px; }
+.cx-illus:hover .cx-fd-coin,
+.group:hover .cx-illus .cx-fd-coin { transform: translateY(-6px); }
+
+.cx-illus:hover .cx-loan-beam,
+.group:hover .cx-illus .cx-loan-beam { transform: rotate(0deg); }
+.cx-illus:hover .cx-loan-key,
+.group:hover .cx-illus .cx-loan-key { transform: translateY(-6px) rotate(-8deg); transform-origin: 184px 168px; }
+.cx-illus:hover .cx-loan-car,
+.group:hover .cx-illus .cx-loan-car { transform: translateX(6px); }
+
+.cx-illus:hover .cx-card-back,
+.group:hover .cx-illus .cx-card-back { transform: rotate(-16deg) translate(-6px, -6px); }
+.cx-illus:hover .cx-card-front,
+.group:hover .cx-illus .cx-card-front { transform: rotate(11deg) translate(6px, -4px); }
+.cx-illus:hover .cx-card-star,
+.group:hover .cx-illus .cx-card-star { transform: scale(1.22) rotate(18deg); transform-origin: 368px 104px; }
+.cx-illus:hover .cx-card-coin,
+.group:hover .cx-illus .cx-card-coin { transform: translateY(-8px); }
+
+.cx-illus:hover .cx-cibil-badge,
+.group:hover .cx-illus .cx-cibil-badge { transform: scale(1.1); transform-origin: 282px 116px; }
+
+.cx-illus:hover .cx-ai-bubble,
+.group:hover .cx-illus .cx-ai-bubble { transform: translateY(-7px); }
+.cx-illus:hover .cx-ai-spark1,
+.group:hover .cx-illus .cx-ai-spark1 { transform: scale(1.25) rotate(20deg); transform-origin: 282px 98px; }
+.cx-illus:hover .cx-ai-spark2,
+.group:hover .cx-illus .cx-ai-spark2 { transform: scale(1.2) rotate(-18deg); transform-origin: 120px 104px; }
+.cx-illus:hover .cx-ai-dot1,
+.group:hover .cx-illus .cx-ai-dot1 { transform: translateY(-4px); }
+.cx-illus:hover .cx-ai-dot2,
+.group:hover .cx-illus .cx-ai-dot2 { transform: translateY(-7px); }
+.cx-illus:hover .cx-ai-dot3,
+.group:hover .cx-illus .cx-ai-dot3 { transform: translateY(-4px); }
+
+.cx-illus:hover .cx-emp-glass { transform: translate(12px, -6px) rotate(6deg); transform-origin: 204px 166px; }
+.cx-illus:hover .cx-emp-dot1 { transform: translateY(-8px); }
+.cx-illus:hover .cx-emp-dot2 { transform: translate(6px, -6px); }
+
+.cx-illus:hover .cx-bell-body { transform: rotate(-9deg); transform-origin: 204px 118px; }
+.cx-illus:hover .cx-bell-check { transform: scale(1.14) translateY(-3px); transform-origin: 248px 146px; }
+.cx-illus:hover .cx-bell-spark { transform: scale(1.25) rotate(15deg); transform-origin: 138px 112px; }
+
+.cx-illus:hover .cx-err-left { transform: translateX(8px); }
+.cx-illus:hover .cx-err-right { transform: translateX(-8px); }
+.cx-illus:hover .cx-err-cloud { transform: translateY(-5px); }
+
+.cx-illus:hover .cx-404-pin { transform: translateY(-10px); }
+.cx-illus:hover .cx-404-coin { transform: translate(14px, -4px) rotate(28deg); transform-origin: 364px 236px; }
+
+.cx-illus:hover .cx-adm-drawer { transform: translate(8px, 4px); }
+.cx-illus:hover .cx-adm-clip { transform: translateY(-6px) rotate(-3deg); transform-origin: 248px 186px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-illus * {
+    transition: none !important;
+  }
+}
