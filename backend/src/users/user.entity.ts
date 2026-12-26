@@ -25,6 +25,8 @@ export interface SafeUser {
   name: string;
   email: string;
   phoneNumber: string | null;
+  emailVerified: boolean;
+  phoneVerified: boolean;
   role: UserRole;
   createdAt: Date;
 }
@@ -49,6 +51,12 @@ export class User {
   })
   phoneNumber: string | null;
 
+  @Column({ name: 'email_verified', type: 'boolean', default: false })
+  emailVerified: boolean;
+
+  @Column({ name: 'phone_verified', type: 'boolean', default: false })
+  phoneVerified: boolean;
+
   // select: false prevents accidental exposure in standard TypeORM queries.
   @Column({ name: 'password_hash', type: 'varchar', length: 255, select: false })
   passwordHash: string;
@@ -59,6 +67,12 @@ export class User {
     default: UserRole.USER,
   })
   role: UserRole;
+
+  @Column({ name: 'is_blocked', type: 'boolean', default: false })
+  isBlocked: boolean;
+
+  @Column({ name: 'blocked_at', type: 'timestamp', nullable: true })
+  blockedAt: Date | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

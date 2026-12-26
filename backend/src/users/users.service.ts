@@ -7,6 +7,8 @@ export interface CreateUserParams {
   name: string;
   email: string;
   phoneNumber?: string | null;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
   passwordHash: string;
   role?: UserRole;
 }
@@ -90,6 +92,8 @@ export class UsersService {
       name: params.name.trim(),
       email: params.email.trim().toLowerCase(),
       phoneNumber: normalizedPhone || null,
+      emailVerified: Boolean(params.emailVerified),
+      phoneVerified: Boolean(params.phoneVerified),
       passwordHash: params.passwordHash,
       role: params.role ?? UserRole.USER,
     });
@@ -98,10 +102,61 @@ export class UsersService {
   }
 
   /**
+   * Marks email and/or phone verification flags on an existing user.
+   */
+  async markVerified(
+    userId: string,
+    updates: {
+      emailVerified?: boolean;
+      phoneVerified?: boolean;
+      phoneNumber?: string | null;
+    },
+  ): Promise<User | null> {
+    const patch: Partial<User> = {};
+    if (updates.emailVerified !== undefined) {
+      patch.emailVerified = updates.emailVerified;
+    }
+    if (updates.phoneVerified !== undefined) {
+      patch.phoneVerified = updates.phoneVerified;
+    }
+    if (updates.phoneNumber !== undefined) {
+      patch.phoneNumber = updates.phoneNumber
+        ? normalizePhoneNumber(updates.phoneNumber)
+        : null;
+    }
+
+    await this.usersRepository.update({ id: userId }, patch);
+    return this.findById(userId);
+  }
+
+  /**
    * Updates a user's hashed password after OTP verification.
    */
   async updatePassword(userId: string, passwordHash: string): Promise<void> {
     await this.usersRepository.update({ id: userId }, { passwordHash });
+  }
+
+  /**
+   * Updates admin account state via trusted CLI seed or admin action.
+   */
+  async updateAdminAccount(
+    userId: string,
+    updates: {
+      passwordHash?: string;
+      role?: UserRole;
+      emailVerified?: boolean;
+      isBlocked?: boolean;
+    },
+  ): Promise<void> {
+    const patch: Partial<User> = {};
+    if (updates.passwordHash !== undefined) patch.passwordHash = updates.passwordHash;
+    if (updates.role !== undefined) patch.role = updates.role;
+    if (updates.emailVerified !== undefined) patch.emailVerified = updates.emailVerified;
+    if (updates.isBlocked !== undefined) {
+      patch.isBlocked = updates.isBlocked;
+      patch.blockedAt = updates.isBlocked ? new Date() : null;
+    }
+    await this.usersRepository.update({ id: userId }, patch);
   }
 
   /**
@@ -113,6 +168,8 @@ export class UsersService {
       name: user.name,
       email: user.email,
       phoneNumber: user.phoneNumber ?? null,
+      emailVerified: Boolean(user.emailVerified),
+      phoneVerified: Boolean(user.phoneVerified),
       role: user.role,
       createdAt: user.createdAt,
     };
