@@ -16,6 +16,8 @@ interface AuthContextValue {
   login: (data: LoginInput) => Promise<User>;
   register: (data: RegisterInput) => Promise<User>;
   logout: () => Promise<void>;
+  refreshUser: () => Promise<User | null>;
+  updateCurrentUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -23,6 +25,17 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+
+  const refreshUser = useCallback(async (): Promise<User | null> => {
+    try {
+      const response = await api.get<User>('/auth/me');
+      setUser(response.data);
+      return response.data;
+    } catch {
+      setUser(null);
+      return null;
+    }
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -68,9 +81,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const updateCurrentUser = useCallback((nextUser: User) => {
+    setUser(nextUser);
+  }, []);
+
   const value = useMemo(
-    () => ({ user, loading, login, register, logout }),
-    [user, loading, login, register, logout],
+    () => ({
+      user,
+      loading,
+      login,
+      register,
+      logout,
+      refreshUser,
+      updateCurrentUser,
+    }),
+    [user, loading, login, register, logout, refreshUser, updateCurrentUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

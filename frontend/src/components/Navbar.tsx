@@ -58,10 +58,7 @@ export function Navbar() {
     return null;
   }
 
-  const navItems: readonly NavItemConfig[] =
-    user.role === 'ADMIN'
-      ? [...NAV_ITEMS, { label: 'Admin', path: '/admin' }]
-      : NAV_ITEMS;
+  const navItems: readonly NavItemConfig[] = NAV_ITEMS;
 
   const isActivePath = (path: string) =>
     path === '/dashboard'
@@ -133,6 +130,15 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
+          {(!user.emailVerified || !user.phoneVerified) && (
+            <Link
+              to="/verify-account"
+              className="inline-flex items-center rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
+            >
+              Verify Contact
+            </Link>
+          )}
+
           <NotificationBell userId={user.id} />
 
           <AvatarPickerDropdown
@@ -267,7 +273,14 @@ export function Navbar() {
             ))}
           </nav>
 
-          <div className="mt-3 border-t border-slate-100 pt-3">
+          <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+            <Link
+              to="/verify-account"
+              onClick={() => setMenuOpen(false)}
+              className="flex w-full items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              Account Verification
+            </Link>
             <button
               type="button"
               disabled={isLoggingOut}

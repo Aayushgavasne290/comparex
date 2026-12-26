@@ -2,7 +2,7 @@ import axios from 'axios';
 import { ApiErrorData, OtpChannelType } from '../types/auth';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_REGEX = /^\+?[1-9]\d{9,14}$/;
+const E164_PHONE_REGEX = /^\+[1-9]\d{9,14}$/;
 const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[A-Za-z])(?=.*\d).+$/;
 const OTP_REGEX = /^\d{6}$/;
 
@@ -40,8 +40,8 @@ export function validatePhoneNumber(
   if (!cleaned) {
     return required ? 'Mobile number is required' : null;
   }
-  if (!PHONE_REGEX.test(cleaned)) {
-    return 'Enter a valid 10–15 digit mobile number (e.g. +919876543210)';
+  if (!E164_PHONE_REGEX.test(cleaned)) {
+    return 'Enter mobile number in E.164 format (e.g. +919876543210)';
   }
   return null;
 }
