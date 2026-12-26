@@ -16,6 +16,8 @@ interface NotificationBellProps {
   inlineListOnMobile?: boolean;
 }
 
+type BellFilter = 'ALL' | 'RBI' | 'UNREAD';
+
 export function NotificationBell({
   userId,
   align = 'right',
@@ -23,6 +25,7 @@ export function NotificationBell({
 }: NotificationBellProps) {
   const { announcements, revision } = useActiveAnnouncements();
   const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState<BellFilter>('ALL');
   const [lastSeenAt, setLastSeenAt] = useState<number>(() =>
     getLastSeenAnnouncementsAt(userId),
   );
@@ -67,10 +70,24 @@ export function NotificationBell({
     [announcements, lastSeenAt],
   );
 
+  const visibleAnnouncements = useMemo(() => {
+    if (filter === 'RBI') {
+      return announcements.filter((item) => item.id.startsWith('rbi-'));
+    }
+    if (filter === 'UNREAD') {
+      return announcements.filter((item) => {
+        const createdMs = new Date(item.createdAt).getTime();
+        return !Number.isNaN(createdMs) && createdMs > lastSeenAt;
+      });
+    }
+    return announcements;
+  }, [announcements, filter, lastSeenAt]);
+
   const handleToggle = () => {
     const nextOpen = !open;
     setOpen(nextOpen);
     if (nextOpen) {
+      setFilter('ALL');
       const now = Date.now();
       setLastSeenAt(now);
       markAnnouncementsSeen(userId, now);
@@ -154,7 +171,46 @@ export function NotificationBell({
             </span>
           </div>
 
-          {announcements.length === 0 ? (
+          <div className="mt-2 flex items-center gap-1.5 px-1">
+            {(
+              [
+                { value: 'ALL', label: 'All' },
+                { value: 'RBI', label: 'RBI Alerts' },
+                { value: 'UNREAD', label: 'Unread' },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setFilter(option.value)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  filter === option.value
+                    ? 'bg-[#155eef] text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
+          {unreadCount === 0 && visibleAnnouncements.length > 0 && (
+            <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-emerald-200/70 bg-emerald-50/50 px-2.5 py-1.5">
+              <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white p-0.5">
+                <NotificationsClearIllustration className="h-full w-full" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-emerald-900">
+                  You&apos;re all caught up
+                </p>
+                <p className="text-[11px] text-emerald-700">
+                  Showing your latest RBI &amp; platform updates.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {visibleAnnouncements.length === 0 ? (
             <div className="px-3 py-5 text-center">
               <div className="mx-auto mb-2 h-24 w-24">
                 <NotificationsClearIllustration className="h-full w-full" />
@@ -163,12 +219,14 @@ export function NotificationBell({
                 You&apos;re all caught up
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                No new announcements right now.
+                {filter === 'UNREAD'
+                  ? 'No unread notifications right now.'
+                  : 'No new announcements right now.'}
               </p>
             </div>
           ) : (
-            <ul className="mt-2 max-h-80 divide-y divide-slate-100 overflow-y-auto">
-              {announcements.map((item) => {
+            <ul className="mt-2 max-h-72 divide-y divide-slate-100 overflow-y-auto">
+              {visibleAnnouncements.map((item) => {
                 const style =
                   ANNOUNCEMENT_TYPE_STYLES[item.type] ??
                   ANNOUNCEMENT_TYPE_STYLES.INFO;
