@@ -3,12 +3,9 @@ import {
   ConflictException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import * as crypto from 'crypto';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { User, UserRole } from '../users/user.entity';
@@ -17,7 +14,8 @@ import { SERVER_BOOT_ID, THIRTY_DAYS_JWT_EXPIRY } from './auth-session';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-import { OtpChannel, OtpCode, OtpPurpose } from './otp-code.entity';
+import { OtpChannel, OtpPurpose } from './otp-code.entity';
+import { OtpService } from './otp.service';
 
 jest.mock('bcrypt', () => ({
   hash: jest.fn(),
@@ -28,12 +26,7 @@ describe('AuthService', () => {
   let authService: AuthService;
   let usersService: jest.Mocked<UsersService>;
   let jwtService: jest.Mocked<JwtService>;
-  let otpRepository: {
-    update: jest.Mock;
-    create: jest.Mock;
-    save: jest.Mock;
-    findOne: jest.Mock;
-  };
+  let otpService: jest.Mocked<OtpService>;
 
   const mockDate = new Date('2026-12-05T10:00:00.000Z');
 
@@ -43,15 +36,14 @@ describe('AuthService', () => {
       name: 'Aarav Sharma',
       email: 'aarav@example.com',
       phoneNumber: '+919876543210',
+      emailVerified: true,
+      phoneVerified: false,
       passwordHash: '$2b$10$hashedpassword',
       role: UserRole.USER,
       createdAt: mockDate,
       normalizeEmail: jest.fn(),
       ...overrides,
     }) as User;
-
-  const sha256 = (value: string) =>
-    crypto.createHash('sha256').update(value).digest('hex');
 
   beforeEach(async () => {
     const mockUsersService = {
@@ -60,12 +52,15 @@ describe('AuthService', () => {
       findByEmailOrPhone: jest.fn(),
       findById: jest.fn(),
       create: jest.fn(),
+      markVerified: jest.fn(),
       updatePassword: jest.fn(),
       toSafeUser: jest.fn((user: User) => ({
         id: user.id,
         name: user.name,
         email: user.email,
         phoneNumber: user.phoneNumber ?? null,
+        emailVerified: Boolean(user.emailVerified),
+        phoneVerified: Boolean(user.phoneVerified),
         role: user.role,
         createdAt: user.createdAt,
       })),
@@ -75,15 +70,15 @@ describe('AuthService', () => {
       signAsync: jest.fn(),
     };
 
-    const mockConfigService = {
-      get: jest.fn().mockReturnValue('development'),
-    };
-
-    otpRepository = {
-      update: jest.fn(),
-      create: jest.fn((data) => ({ id: 'otp-uuid-1', ...data })),
-      save: jest.fn(async (entity) => entity),
-      findOne: jest.fn(),
+    const mockOtpService = {
+      getExpiryMinutes: jest.fn().mockReturnValue(5),
+      getCooldownSeconds: jest.fn().mockReturnValue(45),
+      issueAndSendOtp: jest.fn().mockResolvedValue({
+        expiresInSeconds: 300,
+        cooldownSeconds: 45,
+      }),
+      enforceResetProbeRateLimit: jest.fn().mockResolvedValue(undefined),
+      verifyOtp: jest.fn().mockResolvedValue({ id: 'otp-1' }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -91,82 +86,66 @@ describe('AuthService', () => {
         AuthService,
         { provide: UsersService, useValue: mockUsersService },
         { provide: JwtService, useValue: mockJwtService },
-        { provide: ConfigService, useValue: mockConfigService },
-        { provide: getRepositoryToken(OtpCode), useValue: otpRepository },
+        { provide: OtpService, useValue: mockOtpService },
       ],
     }).compile();
 
     authService = module.get<AuthService>(AuthService);
     usersService = module.get(UsersService);
     jwtService = module.get(JwtService);
+    otpService = module.get(OtpService);
 
     jest.clearAllMocks();
   });
 
   describe('registration OTPs & register', () => {
-    it('should issue both email and mobile OTPs before registration', async () => {
+    it('issues OTP on selected channel without returning any OTP field', async () => {
       usersService.findByEmail.mockResolvedValue(null);
       usersService.findByPhoneNumber.mockResolvedValue(null);
 
-      const result = await authService.requestRegistrationOtps({
-        name: 'Aarav Sharma',
-        email: 'aarav@example.com',
-        phoneNumber: '+91 98765 43210',
-        password: 'Password123',
-      });
-
-      expect(usersService.findByEmail).toHaveBeenCalledWith('aarav@example.com');
-      expect(usersService.findByPhoneNumber).toHaveBeenCalledWith(
-        '+919876543210',
+      const result = await authService.requestRegistrationOtp(
+        {
+          name: 'Aarav Sharma',
+          email: 'aarav@example.com',
+          phoneNumber: '+91 98765 43210',
+          password: 'Password123',
+          channel: OtpChannel.PHONE,
+        },
+        '10.0.0.1',
       );
-      expect(result.devEmailOtp).toMatch(/^\d{6}$/);
-      expect(result.devPhoneOtp).toMatch(/^\d{6}$/);
+
+      expect(otpService.issueAndSendOtp).toHaveBeenCalledWith({
+        userId: null,
+        purpose: OtpPurpose.SIGNUP,
+        channel: OtpChannel.PHONE,
+        target: '+919876543210',
+        requestIp: '10.0.0.1',
+      });
+      expect(result).not.toHaveProperty('devEmailOtp');
+      expect(result).not.toHaveProperty('devPhoneOtp');
+      expect(result).not.toHaveProperty('devOtp');
+      expect(result.channel).toBe(OtpChannel.PHONE);
     });
 
-    it('should throw ConflictException when mobile number already exists', async () => {
+    it('throws ConflictException when mobile number already exists', async () => {
       usersService.findByEmail.mockResolvedValue(null);
       usersService.findByPhoneNumber.mockResolvedValue(createMockUser());
 
       await expect(
-        authService.requestRegistrationOtps({
+        authService.requestRegistrationOtp({
           name: 'Aarav Sharma',
           email: 'new@example.com',
           phoneNumber: '+919876543210',
           password: 'Password123',
+          channel: OtpChannel.EMAIL,
         }),
       ).rejects.toThrow(ConflictException);
     });
 
-    it('should verify both OTPs, hash password with 10 rounds, and create user', async () => {
+    it('verifies signup OTP via OtpService, hashes password, and marks chosen channel verified', async () => {
       const createdUser = createMockUser();
       usersService.findByEmail.mockResolvedValue(null);
       usersService.findByPhoneNumber.mockResolvedValue(null);
-
-      otpRepository.findOne.mockImplementation(async ({ where }) => {
-        if (where.purpose === OtpPurpose.REGISTER_EMAIL) {
-          return {
-            id: 'otp-email',
-            purpose: OtpPurpose.REGISTER_EMAIL,
-            channel: OtpChannel.EMAIL,
-            target: 'aarav@example.com',
-            codeHash: sha256('111222'),
-            attempts: 0,
-            expiresAt: new Date(Date.now() + 60_000),
-            usedAt: null,
-          } as OtpCode;
-        }
-        return {
-          id: 'otp-phone',
-          purpose: OtpPurpose.REGISTER_PHONE,
-          channel: OtpChannel.PHONE,
-          target: '+919876543210',
-          codeHash: sha256('333444'),
-          attempts: 0,
-          expiresAt: new Date(Date.now() + 60_000),
-          usedAt: null,
-        } as OtpCode;
-      });
-
       (bcrypt.hash as jest.Mock).mockResolvedValue('$2b$10$hashedpassword');
       usersService.create.mockResolvedValue(createdUser);
       jwtService.signAsync.mockResolvedValue('signed-jwt-token');
@@ -176,48 +155,35 @@ describe('AuthService', () => {
         email: '  Aarav@Example.COM  ',
         phoneNumber: '+919876543210',
         password: 'Password123',
-        emailOtp: '111222',
-        phoneOtp: '333444',
+        channel: OtpChannel.EMAIL,
+        otp: '111222',
       });
 
+      expect(otpService.verifyOtp).toHaveBeenCalledWith({
+        target: 'aarav@example.com',
+        purpose: OtpPurpose.SIGNUP,
+        code: '111222',
+        consume: true,
+      });
       expect(bcrypt.hash).toHaveBeenCalledWith('Password123', 10);
       expect(usersService.create).toHaveBeenCalledWith({
         name: 'Aarav Sharma',
         email: 'aarav@example.com',
         phoneNumber: '+919876543210',
+        emailVerified: true,
+        phoneVerified: false,
         passwordHash: '$2b$10$hashedpassword',
         role: UserRole.USER,
       });
       expect(result.accessToken).toBe('signed-jwt-token');
-      expect(result.user.phoneNumber).toBe('+919876543210');
     });
 
-    it('should reject registration when mobile OTP is wrong', async () => {
+    it('does not create user if signup OTP verification fails', async () => {
       usersService.findByEmail.mockResolvedValue(null);
       usersService.findByPhoneNumber.mockResolvedValue(null);
-
-      otpRepository.findOne.mockImplementation(async ({ where }) => {
-        if (where.purpose === OtpPurpose.REGISTER_EMAIL) {
-          return {
-            id: 'otp-email',
-            purpose: OtpPurpose.REGISTER_EMAIL,
-            target: 'aarav@example.com',
-            codeHash: sha256('111222'),
-            attempts: 0,
-            expiresAt: new Date(Date.now() + 60_000),
-            usedAt: null,
-          } as OtpCode;
-        }
-        return {
-          id: 'otp-phone',
-          purpose: OtpPurpose.REGISTER_PHONE,
-          target: '+919876543210',
-          codeHash: sha256('333444'),
-          attempts: 0,
-          expiresAt: new Date(Date.now() + 60_000),
-          usedAt: null,
-        } as OtpCode;
-      });
+      otpService.verifyOtp.mockRejectedValue(
+        new BadRequestException('Invalid OTP. 4 attempts remaining.'),
+      );
 
       await expect(
         authService.register({
@@ -225,17 +191,53 @@ describe('AuthService', () => {
           email: 'aarav@example.com',
           phoneNumber: '+919876543210',
           password: 'Password123',
-          emailOtp: '111222',
-          phoneOtp: '999999',
+          channel: OtpChannel.PHONE,
+          otp: '999999',
         }),
       ).rejects.toThrow(BadRequestException);
 
       expect(usersService.create).not.toHaveBeenCalled();
     });
+
+    it('always enforces USER role even if an injected payload includes ADMIN', async () => {
+      const createdUser = createMockUser({ role: UserRole.USER });
+      usersService.findByEmail.mockResolvedValue(null);
+      usersService.findByPhoneNumber.mockResolvedValue(null);
+      (bcrypt.hash as jest.Mock).mockResolvedValue('$2b$10$hashedpassword');
+      usersService.create.mockResolvedValue(createdUser);
+      jwtService.signAsync.mockResolvedValue('signed-jwt-token');
+
+      const maliciousPayload = {
+        name: 'Sneaky User',
+        email: 'sneaky@example.com',
+        phoneNumber: '+919876543210',
+        password: 'Password123',
+        channel: OtpChannel.EMAIL,
+        otp: '123456',
+        role: UserRole.ADMIN,
+      } as unknown as Parameters<AuthService['register']>[0];
+
+      await authService.register(maliciousPayload);
+
+      expect(usersService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ role: UserRole.USER }),
+      );
+    });
   });
 
   describe('login', () => {
-    it('should log in successfully with valid credentials and return safe user + JWT', async () => {
+    it('rejects blocked users from logging in', async () => {
+      const blockedUser = createMockUser({ isBlocked: true });
+      usersService.findByEmail.mockResolvedValue(blockedUser);
+
+      await expect(
+        authService.login({
+          email: 'aarav@example.com',
+          password: 'Password123',
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+    it('logs in successfully with valid credentials and returns safe user + JWT', async () => {
       const existingUser = createMockUser();
       usersService.findByEmail.mockResolvedValue(existingUser);
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
@@ -254,7 +256,7 @@ describe('AuthService', () => {
       expect(result.user.email).toBe('aarav@example.com');
     });
 
-    it('should throw UnauthorizedException with generic message when password is wrong', async () => {
+    it('throws UnauthorizedException with generic message when password is wrong', async () => {
       const existingUser = createMockUser();
       usersService.findByEmail.mockResolvedValue(existingUser);
       (bcrypt.compare as jest.Mock).mockResolvedValue(false);
@@ -267,7 +269,7 @@ describe('AuthService', () => {
       ).rejects.toThrow(new UnauthorizedException('Invalid email or password'));
     });
 
-    it('should include ADMIN role in JWT payload when an admin logs in', async () => {
+    it('includes ADMIN role in JWT payload with session bootId by default', async () => {
       const adminUser = createMockUser({
         id: 'admin-uuid-1',
         email: 'admin@comparex.com',
@@ -294,7 +296,7 @@ describe('AuthService', () => {
       expect(result.user.role).toBe(UserRole.ADMIN);
     });
 
-    it('should issue a 30-day JWT without server boot binding when rememberMe is true', async () => {
+    it('issues a 30-day JWT without server boot binding when rememberMe is true', async () => {
       const existingUser = createMockUser();
       usersService.findByEmail.mockResolvedValue(existingUser);
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
@@ -319,47 +321,41 @@ describe('AuthService', () => {
   });
 
   describe('forgot password OTP flow', () => {
-    it('should generate reset OTP for mobile or email', async () => {
-      const existingUser = createMockUser();
-      usersService.findByEmailOrPhone.mockResolvedValue({
-        user: existingUser,
-        channel: 'PHONE',
-        target: '+919876543210',
-      });
+    it('returns the exact same generic response whether or not the account exists', async () => {
+      usersService.findByEmail.mockResolvedValue(null);
+      const unknownRes = await authService.requestResetOtp(
+        { identifier: 'missing@gmail.com', channel: OtpChannel.EMAIL },
+        '10.0.0.1',
+      );
 
-      const result = await authService.requestResetOtp({
-        identifier: '+919876543210',
-      });
+      usersService.findByEmail.mockResolvedValue(createMockUser());
+      const knownRes = await authService.requestResetOtp(
+        { identifier: 'aarav@example.com', channel: OtpChannel.EMAIL },
+        '10.0.0.2',
+      );
 
-      expect(result.channel).toBe(OtpChannel.PHONE);
-      expect(result.maskedTarget).toBe('*********3210');
-      expect(result.devOtp).toMatch(/^\d{6}$/);
+      expect(unknownRes.message).toBe(knownRes.message);
+      expect(unknownRes).not.toHaveProperty('devOtp');
+      expect(knownRes).not.toHaveProperty('devOtp');
+      expect(otpService.enforceResetProbeRateLimit).toHaveBeenCalledWith('10.0.0.1');
+      expect(otpService.issueAndSendOtp).toHaveBeenCalledTimes(1);
     });
 
-    it('should verify reset OTP before password change and reset password', async () => {
+    it('verifies reset OTP without consuming, then consumes on password reset', async () => {
       const existingUser = createMockUser();
-      usersService.findByEmailOrPhone.mockResolvedValue({
-        user: existingUser,
-        channel: 'EMAIL',
-        target: 'aarav@example.com',
-      });
-      otpRepository.findOne.mockResolvedValue({
-        id: 'otp-reset-1',
-        userId: existingUser.id,
-        purpose: OtpPurpose.RESET_PASSWORD,
-        channel: OtpChannel.EMAIL,
-        target: 'aarav@example.com',
-        codeHash: sha256('998877'),
-        attempts: 0,
-        expiresAt: new Date(Date.now() + 60_000),
-        usedAt: null,
-      } as OtpCode);
+      usersService.findByEmail.mockResolvedValue(existingUser);
 
       const verified = await authService.verifyResetOtp({
         identifier: 'aarav@example.com',
         otp: '998877',
       });
       expect(verified.valid).toBe(true);
+      expect(otpService.verifyOtp).toHaveBeenCalledWith({
+        target: 'aarav@example.com',
+        purpose: OtpPurpose.RESET_PASSWORD,
+        code: '998877',
+        consume: false,
+      });
 
       (bcrypt.hash as jest.Mock).mockResolvedValue('$2b$10$newpasswordhash');
       const reset = await authService.resetPasswordWithOtp({
@@ -368,6 +364,12 @@ describe('AuthService', () => {
         newPassword: 'NewPassword1',
       });
 
+      expect(otpService.verifyOtp).toHaveBeenLastCalledWith({
+        target: 'aarav@example.com',
+        purpose: OtpPurpose.RESET_PASSWORD,
+        code: '998877',
+        consume: true,
+      });
       expect(usersService.updatePassword).toHaveBeenCalledWith(
         existingUser.id,
         '$2b$10$newpasswordhash',
@@ -376,8 +378,47 @@ describe('AuthService', () => {
     });
   });
 
+  describe('account verification OTP flow', () => {
+    it('sends verification OTP to unverified phone and updates phoneVerified flag', async () => {
+      const user = createMockUser({ phoneNumber: null, phoneVerified: false });
+      const verifiedUser = createMockUser({
+        phoneNumber: '+919876543210',
+        phoneVerified: true,
+      });
+      usersService.findById.mockResolvedValue(user);
+      usersService.findByPhoneNumber.mockResolvedValue(null);
+      usersService.markVerified.mockResolvedValue(verifiedUser);
+
+      await authService.requestAccountVerificationOtp(
+        user.id,
+        { channel: OtpChannel.PHONE, phoneNumber: '+919876543210' },
+        '10.0.0.5',
+      );
+
+      expect(otpService.issueAndSendOtp).toHaveBeenCalledWith({
+        userId: user.id,
+        purpose: OtpPurpose.VERIFY_ACCOUNT,
+        channel: OtpChannel.PHONE,
+        target: '+919876543210',
+        requestIp: '10.0.0.5',
+      });
+
+      const confirmRes = await authService.confirmAccountVerification(user.id, {
+        channel: OtpChannel.PHONE,
+        phoneNumber: '+919876543210',
+        otp: '445566',
+      });
+
+      expect(usersService.markVerified).toHaveBeenCalledWith(user.id, {
+        phoneVerified: true,
+        phoneNumber: '+919876543210',
+      });
+      expect(confirmRes.user.phoneVerified).toBe(true);
+    });
+  });
+
   describe('Auth DTO transforms and validation', () => {
-    it('should trim name, lowercase email, and require valid phoneNumber on RegisterDto', async () => {
+    it('trims name, lowercases email, and enforces E.164 phoneNumber on RegisterDto', async () => {
       const dto = plainToInstance(RegisterDto, {
         name: '  Priya Nair  ',
         email: '  Priya@CompareX.COM  ',
@@ -392,11 +433,11 @@ describe('AuthService', () => {
       expect(dto.phoneNumber).toBe('+919876543210');
     });
 
-    it('should reject missing phoneNumber, weak passwords, and invalid emails', async () => {
+    it('rejects non-E.164 phoneNumber without + prefix, weak passwords, and invalid emails', async () => {
       const badRegister = plainToInstance(RegisterDto, {
         name: 'A',
         email: 'not-an-email',
-        phoneNumber: '',
+        phoneNumber: '9876543210',
         password: 'onlyletters',
       });
       const badLogin = plainToInstance(LoginDto, {
