@@ -23,6 +23,8 @@ export async function askCompareXAi(params: {
   pageContext?: string;
   liveSummary?: string;
 }): Promise<AskAiResponse> {
-  const response = await api.post<AskAiResponse>('/ai/ask', params);
+  const response = await api.post<AskAiResponse>('/ai/ask', params, {
+    timeout: 30000,
+  });
   return response.data;
 }

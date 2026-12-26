@@ -86,9 +86,16 @@ export function AiAssistantPage() {
         matchedTopics: response.matchedTopics,
       };
       setMessages((prev) => [...prev, assistantMsg]);
-    } catch {
+    } catch (err) {
+      const isTimeout =
+        typeof err === 'object' &&
+        err !== null &&
+        'code' in err &&
+        err.code === 'ECONNABORTED';
       setError(
-        'Could not reach the CompareX AI endpoint. Make sure the backend server is running.',
+        isTimeout
+          ? 'The AI model is still warming up and took too long to respond. Please try sending your question again.'
+          : 'Could not reach the CompareX AI endpoint. Make sure the backend server is running on port 3000.',
       );
     } finally {
       setAsking(false);
