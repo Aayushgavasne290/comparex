@@ -6,6 +6,7 @@ import {
   getAiStatus,
 } from '../api/ai';
 import { Navbar } from '../components/Navbar';
+import { AiCompanionIllustration } from '../components/illustrations/FlowStateIllustrations';
 import { CompareXLogo } from '../components/ui/CompareXLogo';
 
 interface ChatMessage {
@@ -120,42 +121,48 @@ export function AiAssistantPage() {
             className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-[#2563eb]/25 blur-3xl"
           />
 
-          <div className="relative z-10">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <CompareXLogo theme="dark" size="md" />
-              <span
-                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-semibold ${
-                  isOllamaLive
-                    ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200'
-                    : 'border-amber-400/30 bg-amber-500/15 text-amber-200'
-                }`}
-              >
+          <div className="relative z-10 grid items-center gap-6 sm:grid-cols-[1fr_auto]">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <CompareXLogo theme="dark" size="md" />
                 <span
-                  className={`h-2 w-2 rounded-full ${
-                    isOllamaLive ? 'bg-emerald-400' : 'bg-amber-400'
+                  className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-semibold ${
+                    isOllamaLive
+                      ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200'
+                      : 'border-amber-400/30 bg-amber-500/15 text-amber-200'
                   }`}
-                />
-                {isOllamaLive
-                  ? `${status?.model ?? 'qwen2.5:3b'} · Ollama Live`
-                  : 'Grounded Knowledge Mode (Ollama offline)'}
-              </span>
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      isOllamaLive ? 'bg-emerald-400' : 'bg-amber-400'
+                    }`}
+                  />
+                  {isOllamaLive
+                    ? `${status?.model ?? 'qwen2.5:3b'} · Ollama Live`
+                    : 'Grounded Knowledge Mode (Ollama offline)'}
+                </span>
+              </div>
+
+              <h1 className="mt-5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                CompareX AI Assistant
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
+                Ask naturally about CompareX rates, Fixed Deposits, Loans &amp;
+                EMI, Credit Cards, RBI rules, or general financial guidance.
+              </p>
+
+              {!isOllamaLive && status !== null && (
+                <p className="mt-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs text-slate-300">
+                  Answering from the built-in CompareX knowledge base &amp; live DB
+                  rates. To enable live local LLM responses, install Ollama and
+                  run <code className="text-blue-300">ollama pull qwen2.5:3b</code>.
+                </p>
+              )}
             </div>
 
-            <h1 className="mt-5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              CompareX AI Assistant
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
-              Ask naturally about CompareX rates, Fixed Deposits, Loans &amp;
-              EMI, Credit Cards, RBI rules, or general financial guidance.
-            </p>
-
-            {!isOllamaLive && status !== null && (
-              <p className="mt-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs text-slate-300">
-                Answering from the built-in CompareX knowledge base &amp; live DB
-                rates. To enable live local LLM responses, install Ollama and
-                run <code className="text-blue-300">ollama pull qwen2.5:3b</code>.
-              </p>
-            )}
+            <div className="mx-auto hidden w-36 shrink-0 sm:block md:w-40">
+              <AiCompanionIllustration className="h-auto w-full rounded-2xl shadow-lg" />
+            </div>
           </div>
         </section>
 
