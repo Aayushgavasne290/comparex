@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiModule } from './ai/ai.module';
+import { AdminLoginAttempt } from './admin/admin-login-attempt.entity';
+import { AdminModule } from './admin/admin.module';
+import { AuditLog } from './admin/audit-log.entity';
 import { Announcement } from './announcements/announcement.entity';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { AuthModule } from './auth/auth.module';
@@ -10,6 +13,7 @@ import { Bank } from './banks/bank.entity';
 import { CardsModule } from './cards/cards.module';
 import { CreditCard } from './cards/credit-card.entity';
 import { FdProduct } from './fd/fd-product.entity';
+import { FdModule } from './fd/fd.module';
 import { HomeModule } from './home/home.module';
 import { LoanProduct } from './loans/loan-product.entity';
 import { LoansModule } from './loans/loans.module';
@@ -42,6 +46,8 @@ import { UsersModule } from './users/users.module';
           LoanProduct,
           CreditCard,
           Announcement,
+          AuditLog,
+          AdminLoginAttempt,
         ],
         synchronize: configService.get<string>('NODE_ENV') !== 'production',
       }),
@@ -49,7 +55,9 @@ import { UsersModule } from './users/users.module';
 
     UsersModule,
     AuthModule,
+    AdminModule,
     HomeModule,
+    FdModule,
     LoansModule,
     CardsModule,
     AnnouncementsModule,
