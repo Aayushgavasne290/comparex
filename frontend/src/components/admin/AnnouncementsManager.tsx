@@ -13,6 +13,7 @@ import {
 } from '../../utils/announcements';
 import { extractApiErrorMessage } from '../../utils/validation';
 import { Alert } from '../ui/Alert';
+import { AdminEmptyCabinetIllustration } from '../illustrations/FlowStateIllustrations';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 
@@ -341,9 +342,14 @@ export function AnnouncementsManager() {
             ))}
           </div>
         ) : items.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center text-sm text-slate-500">
-            No announcements created yet.
-          </p>
+          <div className="mt-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center">
+            <div className="mx-auto mb-2 h-28 w-28">
+              <AdminEmptyCabinetIllustration className="h-full w-full rounded-xl" />
+            </div>
+            <p className="text-sm font-medium text-slate-500">
+              No announcements created yet.
+            </p>
+          </div>
         ) : (
           <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200/80">
             {items.map((item) => {

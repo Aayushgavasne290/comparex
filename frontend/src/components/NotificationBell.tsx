@@ -8,6 +8,7 @@ import {
   useActiveAnnouncements,
 } from '../utils/announcements';
 import { AnnouncementTypeIcon } from './AnnouncementIcon';
+import { NotificationsClearIllustration } from './illustrations/FlowStateIllustrations';
 
 interface NotificationBellProps {
   userId: string;
@@ -154,7 +155,10 @@ export function NotificationBell({
           </div>
 
           {announcements.length === 0 ? (
-            <div className="px-3 py-6 text-center">
+            <div className="px-3 py-5 text-center">
+              <div className="mx-auto mb-2 h-24 w-24">
+                <NotificationsClearIllustration className="h-full w-full" />
+              </div>
               <p className="text-sm font-semibold text-slate-700">
                 You&apos;re all caught up
               </p>
