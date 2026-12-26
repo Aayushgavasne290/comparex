@@ -43,9 +43,12 @@ function formatWindowDate(isoDate: string | null): string {
   });
 }
 
+type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
+
 export function AnnouncementsManager() {
   const [items, setItems] = useState<AnnouncementItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [title, setTitle] = useState('');
@@ -183,6 +186,13 @@ export function AnnouncementsManager() {
     setStartsAt(toDateTimeLocalValue(item.startsAt));
     setEndsAt(toDateTimeLocalValue(item.endsAt));
   };
+
+  const visibleItems =
+    statusFilter === 'ALL'
+      ? items
+      : items.filter((item) =>
+          statusFilter === 'ACTIVE' ? item.isActive : !item.isActive,
+        );
 
   return (
     <Card className="p-6 sm:p-8">
@@ -328,9 +338,40 @@ export function AnnouncementsManager() {
       </form>
 
       <div className="mt-6">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-          All Announcements ({items.length})
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            All Announcements ({items.length})
+          </h3>
+
+          <div className="flex items-center gap-1.5">
+            {(
+              [
+                { value: 'ALL', label: `All (${items.length})` },
+                {
+                  value: 'ACTIVE',
+                  label: `Active (${items.filter((item) => item.isActive).length})`,
+                },
+                {
+                  value: 'INACTIVE',
+                  label: `Inactive (${items.filter((item) => !item.isActive).length})`,
+                },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setStatusFilter(option.value)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  statusFilter === option.value
+                    ? 'bg-[#155eef] text-white'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {loading ? (
           <div className="mt-3 space-y-3">
@@ -341,18 +382,20 @@ export function AnnouncementsManager() {
               />
             ))}
           </div>
-        ) : items.length === 0 ? (
+        ) : visibleItems.length === 0 ? (
           <div className="mt-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center">
             <div className="mx-auto mb-2 h-28 w-28">
               <AdminEmptyCabinetIllustration className="h-full w-full rounded-xl" />
             </div>
             <p className="text-sm font-medium text-slate-500">
-              No announcements created yet.
+              {items.length === 0
+                ? 'No announcements created yet.'
+                : `No ${statusFilter.toLowerCase()} announcements right now.`}
             </p>
           </div>
         ) : (
           <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200/80">
-            {items.map((item) => {
+            {visibleItems.map((item) => {
               const style =
                 ANNOUNCEMENT_TYPE_STYLES[item.type] ??
                 ANNOUNCEMENT_TYPE_STYLES.INFO;
