@@ -1,6 +1,11 @@
 import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { HomeHighlights } from '../../api/home';
+import {
+  CardsRewardsIllustration,
+  FdGrowthIllustration,
+  LoansBalanceIllustration,
+} from '../illustrations/HeaderIllustrations';
 
 interface ToolkitSectionProps {
   highlights: HomeHighlights | null;
@@ -12,8 +17,7 @@ interface ToolkitCardConfig {
   title: string;
   description: string;
   to: string;
-  image: string;
-  imageAlt: string;
+  illustration: ReactNode;
   icon: ReactNode;
   statText: string;
 }
@@ -36,8 +40,7 @@ export function ToolkitSection({ highlights, loading }: ToolkitSectionProps) {
       title: 'Fixed Deposit Comparison',
       description: 'Rank maturity values across leading Indian banks.',
       to: '/fd-compare',
-      image: '/images/toolkit-fd.jpg',
-      imageAlt: 'Green plant sprout growing from a stack of coins representing fixed deposit growth',
+      illustration: <FdGrowthIllustration className="h-full w-full" />,
       statText: bestFd ? `Up to ${bestFd}% p.a.` : 'Up to — p.a.',
       icon: (
         <svg
@@ -65,8 +68,7 @@ export function ToolkitSection({ highlights, loading }: ToolkitSectionProps) {
       title: 'Loan & EMI Comparison',
       description: 'Compare EMIs, fees, and total borrowing cost.',
       to: '/loans',
-      image: '/images/toolkit-loans.jpg',
-      imageAlt: 'Miniature house model with keys on a wooden desk representing home loans',
+      illustration: <LoansBalanceIllustration className="h-full w-full" />,
       statText: lowestLoan ? `Rates from ${lowestLoan}%` : 'Rates from —',
       icon: (
         <svg
@@ -91,8 +93,7 @@ export function ToolkitSection({ highlights, loading }: ToolkitSectionProps) {
       title: 'Credit Card Benefit Matcher',
       description: 'Find cards that reward the way you spend.',
       to: '/cards',
-      image: '/images/toolkit-cards.jpg',
-      imageAlt: 'Person holding a credit card above a laptop while comparing rewards',
+      illustration: <CardsRewardsIllustration className="h-full w-full" />,
       statText: bestCashback ? `Up to ${bestCashback}% cashback` : 'Up to — cashback',
       icon: (
         <svg
@@ -134,13 +135,10 @@ export function ToolkitSection({ highlights, loading }: ToolkitSectionProps) {
             to={card.to}
             className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-slate-200/90 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg hover:shadow-slate-900/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] focus-visible:ring-offset-2"
           >
-            <div className="h-36 w-full overflow-hidden bg-slate-100">
-              <img
-                src={card.image}
-                alt={card.imageAlt}
-                loading="lazy"
-                className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-              />
+            <div className="border-b border-slate-100 bg-white px-3 pt-2">
+              <div className="h-44 w-full overflow-hidden">
+                {card.illustration}
+              </div>
             </div>
 
             <div className="flex flex-1 flex-col p-6">

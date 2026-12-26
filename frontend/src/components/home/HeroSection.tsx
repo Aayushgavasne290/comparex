@@ -1,4 +1,5 @@
 import { HomeHighlights } from '../../api/home';
+import { HeroDashboardIllustration } from '../illustrations/HeaderIllustrations';
 import { AvatarChoice, UserAvatar } from '../ui/UserAvatar';
 
 interface HeroSectionProps {
@@ -164,13 +165,8 @@ export function HeroSection({
         </div>
 
         <div className="min-w-0">
-          <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900/70 p-1.5 shadow-inner">
-            <img
-              src="/images/hero-calculator.jpg"
-              alt="Hand holding a smartphone displaying a calculator over financial documents"
-              loading="lazy"
-              className="h-44 w-full rounded-xl object-cover sm:h-48"
-            />
+          <div className="group overflow-hidden rounded-2xl border border-white/10 bg-[#0f172a]/70 p-1 shadow-inner">
+            <HeroDashboardIllustration className="h-44 w-full rounded-xl object-contain sm:h-52" />
           </div>
 
           <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
