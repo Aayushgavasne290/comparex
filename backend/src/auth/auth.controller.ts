@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { CookieOptions, Response } from 'express';
+import { CookieOptions, Request, Response } from 'express';
 import { SafeUser } from '../users/user.entity';
 import {
   ACCESS_TOKEN_COOKIE,
@@ -19,12 +19,14 @@ import {
 } from './auth-session';
 import {
   AuthService,
-  RequestRegistrationOtpResult,
+  RequestOtpDeliveryResult,
   RequestResetOtpResult,
 } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import {
+  ConfirmVerifyAccountOtpDto,
   RequestResetOtpDto,
+  RequestVerifyAccountOtpDto,
   ResetPasswordWithOtpDto,
   VerifyResetOtpDto,
 } from './dto/otp.dto';
@@ -40,10 +42,14 @@ export class AuthController {
 
   @Post('register/request-otp')
   @HttpCode(HttpStatus.OK)
-  async requestRegistrationOtps(
+  async requestRegistrationOtp(
     @Body() registerDto: RegisterDto,
-  ): Promise<RequestRegistrationOtpResult> {
-    return this.authService.requestRegistrationOtps(registerDto);
+    @Req() req: Request,
+  ): Promise<RequestOtpDeliveryResult> {
+    return this.authService.requestRegistrationOtp(
+      registerDto,
+      this.extractClientIp(req),
+    );
   }
 
   @Post('register')
@@ -76,8 +82,9 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async requestResetOtp(
     @Body() dto: RequestResetOtpDto,
+    @Req() req: Request,
   ): Promise<RequestResetOtpResult> {
-    return this.authService.requestResetOtp(dto);
+    return this.authService.requestResetOtp(dto, this.extractClientIp(req));
   }
 
   @Post('password/verify-otp')
@@ -96,6 +103,30 @@ export class AuthController {
     return this.authService.resetPasswordWithOtp(dto);
   }
 
+  @Post('verify/request-otp')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async requestVerificationOtp(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: RequestVerifyAccountOtpDto,
+  ): Promise<RequestOtpDeliveryResult> {
+    return this.authService.requestAccountVerificationOtp(
+      req.user.id,
+      dto,
+      this.extractClientIp(req),
+    );
+  }
+
+  @Post('verify/confirm')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async confirmVerificationOtp(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: ConfirmVerifyAccountOtpDto,
+  ): Promise<{ user: SafeUser; message: string }> {
+    return this.authService.confirmAccountVerification(req.user.id, dto);
+  }
+
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   logout(@Res({ passthrough: true }) res: Response): { message: string } {
@@ -112,13 +143,20 @@ export class AuthController {
     return req.user;
   }
 
+  private extractClientIp(req: Request): string | null {
+    const forwarded = req.headers['x-forwarded-for'];
+    const raw = Array.isArray(forwarded)
+      ? forwarded[0]
+      : typeof forwarded === 'string'
+        ? forwarded.split(',')[0]
+        : req.ip;
+    return raw ? raw.trim().slice(0, 64) : null;
+  }
+
   private isProduction(): boolean {
     return this.configService.get<string>('NODE_ENV') === 'production';
   }
 
-  /**
-   * Shared cookie configuration for issuing the JWT cookie.
-   */
   private getCookieOptions(rememberMe: boolean): CookieOptions {
     return getAuthCookieOptions(this.isProduction(), rememberMe);
   }

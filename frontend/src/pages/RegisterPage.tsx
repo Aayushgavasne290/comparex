@@ -1,25 +1,27 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { AuthLayout } from '../components/AuthLayout';
+import { OtpVerifySection } from '../components/auth/OtpStepForms';
 import { Alert } from '../components/ui/Alert';
 import { AnimeAvatar, saveUserAvatar } from '../components/ui/AnimeAvatar';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { OtpInput } from '../components/ui/OtpInput';
 import { PasswordToggle } from '../components/ui/PasswordToggle';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { useAuth } from '../context/AuthContext';
 import {
   ANIME_AVATARS,
   AnimeAvatarId,
-  RequestRegistrationOtpResponse,
+  OTP_CHANNEL_OPTIONS,
+  OtpChannelType,
+  RequestOtpResponse,
 } from '../types/auth';
 import {
   extractApiErrorMessage,
   normalizePhoneInput,
   validateEmail,
   validateName,
-  validateOtpCode,
   validatePhoneNumber,
   validateRegisterPassword,
 } from '../utils/validation';
@@ -31,7 +33,7 @@ interface FieldErrors {
   password?: string;
 }
 
-type RegisterStep = 'DETAILS' | 'VERIFY_OTPS' | 'SELECT_AVATAR';
+type RegisterStep = 'DETAILS' | 'VERIFY_OTP' | 'SELECT_AVATAR';
 
 export function RegisterPage() {
   const { user, loading, register } = useAuth();
@@ -42,47 +44,37 @@ export function RegisterPage() {
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
+  const [channel, setChannel] = useState<OtpChannelType>('EMAIL');
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
-  const [otpChallenge, setOtpChallenge] =
-    useState<RequestRegistrationOtpResponse | null>(null);
-  const [emailOtp, setEmailOtp] = useState('');
-  const [phoneOtp, setPhoneOtp] = useState('');
-  const [emailOtpError, setEmailOtpError] = useState<string | undefined>();
-  const [phoneOtpError, setPhoneOtpError] = useState<string | undefined>();
-  const [cooldown, setCooldown] = useState(0);
-
+  const [otpChallenge, setOtpChallenge] = useState<RequestOtpResponse | null>(
+    null,
+  );
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isResending, setIsResending] = useState(false);
   const [selectedAvatar, setSelectedAvatar] = useState<AnimeAvatarId>('akira');
-
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = window.setTimeout(() => setCooldown((prev) => prev - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [cooldown]);
 
   if (!loading && user && step !== 'SELECT_AVATAR') {
     return <Navigate to="/dashboard" replace />;
   }
 
-  const requestRegistrationOtps = async () => {
-    const response = await api.post<RequestRegistrationOtpResponse>(
+  const requestRegistrationOtp = async (): Promise<RequestOtpResponse> => {
+    const response = await api.post<RequestOtpResponse>(
       '/auth/register/request-otp',
       {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         phoneNumber: normalizePhoneInput(phoneNumber),
         password,
+        channel,
       },
     );
     setOtpChallenge(response.data);
-    setCooldown(30);
+    return response.data;
   };
 
-  const handleRequestOtps = async (event: FormEvent) => {
+  const handleRequestOtp = async (event: FormEvent) => {
     event.preventDefault();
     setServerError(null);
 
@@ -104,17 +96,13 @@ export function RegisterPage() {
 
     setIsSubmitting(true);
     try {
-      await requestRegistrationOtps();
-      setEmailOtp('');
-      setPhoneOtp('');
-      setEmailOtpError(undefined);
-      setPhoneOtpError(undefined);
-      setStep('VERIFY_OTPS');
+      await requestRegistrationOtp();
+      setStep('VERIFY_OTP');
     } catch (err) {
       setServerError(
         extractApiErrorMessage(
           err,
-          'Unable to send verification OTPs. Please try again.',
+          'Unable to send verification OTP. Please try again.',
         ),
       );
     } finally {
@@ -122,57 +110,16 @@ export function RegisterPage() {
     }
   };
 
-  const handleVerifyAndRegister = async (event: FormEvent) => {
-    event.preventDefault();
-    setServerError(null);
-
-    const nextEmailErr = validateOtpCode(emailOtp);
-    const nextPhoneErr = validateOtpCode(phoneOtp);
-    setEmailOtpError(nextEmailErr ?? undefined);
-    setPhoneOtpError(nextPhoneErr ?? undefined);
-    if (nextEmailErr || nextPhoneErr) {
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      await register({
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-        phoneNumber: normalizePhoneInput(phoneNumber),
-        password,
-        emailOtp: emailOtp.trim(),
-        phoneOtp: phoneOtp.trim(),
-      });
-      setStep('SELECT_AVATAR');
-    } catch (err) {
-      setServerError(
-        extractApiErrorMessage(
-          err,
-          'Invalid or expired OTP. Please check both codes and try again.',
-        ),
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleResendOtps = async () => {
-    setServerError(null);
-    setIsResending(true);
-    try {
-      await requestRegistrationOtps();
-      setEmailOtp('');
-      setPhoneOtp('');
-      setEmailOtpError(undefined);
-      setPhoneOtpError(undefined);
-    } catch (err) {
-      setServerError(
-        extractApiErrorMessage(err, 'Unable to resend OTPs. Please try again.'),
-      );
-    } finally {
-      setIsResending(false);
-    }
+  const handleVerifyAndRegister = async (otp: string) => {
+    await register({
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      phoneNumber: normalizePhoneInput(phoneNumber),
+      password,
+      channel,
+      otp,
+    });
+    setStep('SELECT_AVATAR');
   };
 
   const handleFinishAvatarSelection = () => {
@@ -246,104 +193,30 @@ export function RegisterPage() {
     );
   }
 
-  if (step === 'VERIFY_OTPS' && otpChallenge) {
+  if (step === 'VERIFY_OTP' && otpChallenge) {
+    const channelNoun = channel === 'EMAIL' ? 'email' : 'mobile number';
     return (
       <AuthLayout
         activeTab="register"
         eyebrow="Step 2 of 2"
-        title="Verify email & mobile"
-        subtitle={`Enter the 6-digit OTPs sent to ${otpChallenge.maskedEmail} and ${otpChallenge.maskedPhone}.`}
+        title={`Verify your ${channelNoun}`}
+        subtitle={`Enter the 6-digit OTP sent to ${otpChallenge.maskedTarget ?? 'your chosen contact'}.`}
       >
-        <form onSubmit={handleVerifyAndRegister} noValidate className="space-y-4">
-          <Alert variant="success">{otpChallenge.message}</Alert>
-
-          {(otpChallenge.devEmailOtp || otpChallenge.devPhoneOtp) && (
-            <Alert variant="info">
-              <div className="space-y-1 text-xs">
-                <p className="font-semibold text-slate-800">
-                  Dev Mode OTPs (expires in 5 min):
-                </p>
-                {otpChallenge.devEmailOtp && (
-                  <p>
-                    Email OTP:{' '}
-                    <code className="rounded bg-white px-1.5 py-0.5 font-mono font-bold text-[#0b4ef6]">
-                      {otpChallenge.devEmailOtp}
-                    </code>
-                  </p>
-                )}
-                {otpChallenge.devPhoneOtp && (
-                  <p>
-                    Mobile OTP:{' '}
-                    <code className="rounded bg-white px-1.5 py-0.5 font-mono font-bold text-[#0b4ef6]">
-                      {otpChallenge.devPhoneOtp}
-                    </code>
-                  </p>
-                )}
-              </div>
-            </Alert>
-          )}
-
-          {serverError && <Alert variant="error">{serverError}</Alert>}
-
-          <OtpInput
-            label={`Email OTP (${otpChallenge.maskedEmail})`}
-            value={emailOtp}
-            error={emailOtpError}
-            disabled={isSubmitting}
-            onChange={(val) => {
-              setEmailOtp(val);
-              if (emailOtpError) setEmailOtpError(undefined);
-            }}
-          />
-
-          <OtpInput
-            label={`Mobile OTP (${otpChallenge.maskedPhone})`}
-            value={phoneOtp}
-            error={phoneOtpError}
-            disabled={isSubmitting}
-            onChange={(val) => {
-              setPhoneOtp(val);
-              if (phoneOtpError) setPhoneOtpError(undefined);
-            }}
-          />
-
-          <Button
-            type="submit"
-            variant="brand"
-            fullWidth
-            loading={isSubmitting}
-            loadingText="Verifying & creating account..."
-            className="rounded-xl py-3"
-          >
-            Verify & Create Account
-          </Button>
-
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <button
-              type="button"
-              onClick={() => {
-                setServerError(null);
-                setStep('DETAILS');
-              }}
-              className="font-medium text-slate-600 hover:text-slate-900 hover:underline"
-            >
-              Edit registration details
-            </button>
-
-            <button
-              type="button"
-              disabled={cooldown > 0 || isResending}
-              onClick={handleResendOtps}
-              className="font-semibold text-[#0b4ef6] hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
-            >
-              {isResending
-                ? 'Resending...'
-                : cooldown > 0
-                  ? `Resend OTPs in ${cooldown}s`
-                  : 'Resend OTPs'}
-            </button>
-          </div>
-        </form>
+        <OtpVerifySection
+          deliveryMessage={otpChallenge.message}
+          otpLabel={`Enter 6-digit OTP (${otpChallenge.maskedTarget ?? channelNoun})`}
+          expiresInSeconds={otpChallenge.expiresInSeconds}
+          cooldownSeconds={otpChallenge.cooldownSeconds}
+          submitLabel="Verify & Create Account"
+          loadingText="Verifying & creating account..."
+          secondaryActionLabel="Edit registration details"
+          onSecondaryAction={() => {
+            setServerError(null);
+            setStep('DETAILS');
+          }}
+          onVerify={handleVerifyAndRegister}
+          onResend={requestRegistrationOtp}
+        />
       </AuthLayout>
     );
   }
@@ -355,7 +228,7 @@ export function RegisterPage() {
       title="Create your account"
       subtitle="Join CompareX to compare fixed deposits, loans, and cards."
     >
-      <form onSubmit={handleRequestOtps} noValidate className="space-y-4">
+      <form onSubmit={handleRequestOtp} noValidate className="space-y-4">
         {serverError && <Alert variant="error">{serverError}</Alert>}
 
         <Input
@@ -395,13 +268,14 @@ export function RegisterPage() {
 
         <Input
           id="register-phone"
-          label="Mobile number"
+          label="Mobile number (E.164)"
           type="tel"
           autoComplete="tel"
           accent="blue"
           value={phoneNumber}
           error={fieldErrors.phoneNumber}
-          placeholder="+91 98765 43210"
+          hint="Include country code, e.g. +919876543210."
+          placeholder="+919876543210"
           onChange={(e) => {
             setPhoneNumber(e.target.value);
             if (fieldErrors.phoneNumber) {
@@ -435,15 +309,22 @@ export function RegisterPage() {
           }
         />
 
+        <SegmentedControl
+          label="Verify account via"
+          options={OTP_CHANNEL_OPTIONS}
+          value={channel}
+          onChange={setChannel}
+        />
+
         <Button
           type="submit"
           variant="brand"
           fullWidth
           loading={isSubmitting}
-          loadingText="Sending OTPs..."
+          loadingText="Sending OTP..."
           className="mt-2 rounded-xl py-3"
         >
-          Send Verification OTPs
+          Send OTP &amp; Continue
         </Button>
       </form>
     </AuthLayout>

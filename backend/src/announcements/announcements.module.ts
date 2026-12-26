@@ -14,5 +14,6 @@ import { AnnouncementsService } from './announcements.service';
   ],
   controllers: [AnnouncementsController],
   providers: [AnnouncementsService],
+  exports: [AnnouncementsService],
 })
 export class AnnouncementsModule {}

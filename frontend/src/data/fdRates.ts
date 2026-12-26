@@ -399,15 +399,22 @@ export function calculateFdOffers(params: {
   durationMonths: number;
   category: CustomerCategory;
   typeFilter: InstitutionType | 'ALL';
+  institutions?: BankFdInstitution[];
 }): CalculatedFdOffer[] {
-  const { principal, durationMonths, category, typeFilter } = params;
+  const {
+    principal,
+    durationMonths,
+    category,
+    typeFilter,
+    institutions = BANK_FD_INSTITUTIONS,
+  } = params;
   if (principal <= 0 || durationMonths <= 0) {
     return [];
   }
 
   const offers: Array<Omit<CalculatedFdOffer, 'rank'>> = [];
 
-  for (const institution of BANK_FD_INSTITUTIONS) {
+  for (const institution of institutions) {
     if (typeFilter !== 'ALL' && institution.type !== typeFilter) {
       continue;
     }
@@ -487,8 +494,15 @@ export function calculateFdSplitSuggestion(params: {
   durationMonths: number;
   category: CustomerCategory;
   typeFilter: InstitutionType | 'ALL';
+  institutions?: BankFdInstitution[];
 }): FdSplitSuggestion {
-  const { principal, durationMonths, category, typeFilter } = params;
+  const {
+    principal,
+    durationMonths,
+    category,
+    typeFilter,
+    institutions = BANK_FD_INSTITUTIONS,
+  } = params;
   const roundedPrincipal = Math.max(0, Math.round(principal));
 
   if (roundedPrincipal <= 0 || durationMonths <= 0) {
@@ -510,6 +524,7 @@ export function calculateFdSplitSuggestion(params: {
     durationMonths,
     category,
     typeFilter: bankFilter,
+    institutions,
   }).filter((offer) => offer.isDicgcCovered);
 
   let remainingPrincipal = roundedPrincipal;

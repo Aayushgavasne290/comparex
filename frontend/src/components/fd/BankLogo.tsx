@@ -1,5 +1,7 @@
+import { useState } from 'react';
+
 interface BankLogoProps {
-  src: string;
+  src?: string;
   name: string;
   size?: 'sm' | 'md' | 'lg';
 }
@@ -10,20 +12,37 @@ const SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
   lg: 'h-12 w-28 px-2.5 py-2',
 };
 
+function getInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'BK';
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
 /**
- * Displays an institution's official vector logo inside a crisp white frame.
+ * Displays an institution's official vector logo inside a crisp white frame,
+ * falling back to clean bank initials when a custom bank has no local logo asset.
  */
 export function BankLogo({ src, name, size = 'md' }: BankLogoProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+
   return (
     <div
       className={`flex shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-white shadow-sm ${SIZE_CLASSES[size]}`}
     >
-      <img
-        src={src}
-        alt={`${name} official logo`}
-        className="h-full w-full object-contain"
-        loading="lazy"
-      />
+      {src && !imgFailed ? (
+        <img
+          src={src}
+          alt={`${name} official logo`}
+          className="h-full w-full object-contain"
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        <span className="text-xs font-bold tracking-tight text-slate-700">
+          {getInitials(name)}
+        </span>
+      )}
     </div>
   );
 }

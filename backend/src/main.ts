@@ -1,12 +1,19 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import * as cookieParser from 'cookie-parser';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
 
-  // Parse incoming cookies so JwtAuthGuard can read "access_token".
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
+
+  // Parse incoming cookies so auth guards can read httpOnly session cookies.
   app.use(cookieParser());
 
   // Allow requests with credentials (cookies) from local Vite dev ports.

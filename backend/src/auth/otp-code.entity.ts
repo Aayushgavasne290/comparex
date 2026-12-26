@@ -7,9 +7,10 @@ import {
 } from 'typeorm';
 
 export enum OtpPurpose {
-  REGISTER_EMAIL = 'REGISTER_EMAIL',
-  REGISTER_PHONE = 'REGISTER_PHONE',
+  SIGNUP = 'SIGNUP',
   RESET_PASSWORD = 'RESET_PASSWORD',
+  VERIFY_ACCOUNT = 'VERIFY_ACCOUNT',
+  ADMIN_LOGIN = 'ADMIN_LOGIN',
 }
 
 export enum OtpChannel {
@@ -19,6 +20,7 @@ export enum OtpChannel {
 
 @Entity({ name: 'otp_codes' })
 @Index(['target', 'purpose'])
+@Index(['requestIp', 'createdAt'])
 export class OtpCode {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -44,8 +46,14 @@ export class OtpCode {
   @Column({ name: 'expires_at', type: 'timestamp' })
   expiresAt: Date;
 
+  @Column({ type: 'boolean', default: false })
+  used: boolean;
+
   @Column({ name: 'used_at', type: 'timestamp', nullable: true })
   usedAt: Date | null;
+
+  @Column({ name: 'request_ip', type: 'varchar', length: 64, nullable: true })
+  requestIp: string | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

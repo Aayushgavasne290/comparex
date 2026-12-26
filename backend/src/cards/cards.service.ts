@@ -57,11 +57,13 @@ export class CardsService {
   ) {}
 
   async compareCards(query: CompareCardsDto): Promise<CompareCardsResponse> {
+    const now = new Date();
     const rows = await this.cardRepo
       .createQueryBuilder('card')
       .innerJoinAndSelect('card.bank', 'bank')
       .where('card.isActive = :active', { active: true })
       .andWhere('bank.isActive = :bankActive', { bankActive: true })
+      .andWhere('(card.expiresAt IS NULL OR card.expiresAt > :now)', { now })
       .getMany();
 
     const spend = {

@@ -1,12 +1,15 @@
 import { Transform } from 'class-transformer';
 import {
   IsEmail,
+  IsEnum,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { OtpChannel } from '../otp-code.entity';
 import {
   normalizeEmailValue,
   normalizePhoneValue,
@@ -27,8 +30,8 @@ export class RegisterDto {
   @Transform(normalizePhoneValue)
   @IsString({ message: 'Mobile number is required' })
   @IsNotEmpty({ message: 'Mobile number is required' })
-  @Matches(/^\+?[1-9]\d{9,14}$/, {
-    message: 'Please enter a valid 10–15 digit mobile number',
+  @Matches(/^\+[1-9]\d{9,14}$/, {
+    message: 'Enter mobile number in E.164 format (e.g. +919876543210)',
   })
   phoneNumber: string;
 
@@ -39,16 +42,15 @@ export class RegisterDto {
     message: 'Password must contain at least one letter and one number',
   })
   password: string;
+
+  @IsOptional()
+  @IsEnum(OtpChannel, { message: 'Verification channel must be EMAIL or PHONE' })
+  channel?: OtpChannel;
 }
 
 export class CompleteRegistrationDto extends RegisterDto {
   @Transform(trimValue)
-  @IsString({ message: 'Email OTP must be a string' })
-  @Matches(/^\d{6}$/, { message: 'Please enter a valid 6-digit email OTP' })
-  emailOtp: string;
-
-  @Transform(trimValue)
-  @IsString({ message: 'Mobile OTP must be a string' })
-  @Matches(/^\d{6}$/, { message: 'Please enter a valid 6-digit mobile OTP' })
-  phoneOtp: string;
+  @IsString({ message: 'OTP must be a string' })
+  @Matches(/^\d{6}$/, { message: 'Please enter a valid 6-digit OTP' })
+  otp: string;
 }

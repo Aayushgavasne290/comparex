@@ -2,32 +2,29 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import * as crypto from 'crypto';
-import { IsNull, Repository } from 'typeorm';
 import { SafeUser, User, UserRole } from '../users/user.entity';
 import { normalizePhoneNumber, UsersService } from '../users/users.service';
+import { SERVER_BOOT_ID, THIRTY_DAYS_JWT_EXPIRY } from './auth-session';
 import { LoginDto } from './dto/login.dto';
 import {
+  ConfirmVerifyAccountOtpDto,
   RequestResetOtpDto,
+  RequestVerifyAccountOtpDto,
   ResetPasswordWithOtpDto,
   VerifyResetOtpDto,
 } from './dto/otp.dto';
 import { CompleteRegistrationDto, RegisterDto } from './dto/register.dto';
-import { SERVER_BOOT_ID, THIRTY_DAYS_JWT_EXPIRY } from './auth-session';
 import { JwtPayload } from './guards/jwt-auth.guard';
-import { OtpChannel, OtpCode, OtpPurpose } from './otp-code.entity';
+import { OtpChannel, OtpPurpose } from './otp-code.entity';
+import { OtpService } from './otp.service';
 
 const BCRYPT_SALT_ROUNDS = 10;
-const OTP_EXPIRY_MINUTES = 5;
-const OTP_EXPIRY_SECONDS = OTP_EXPIRY_MINUTES * 60;
-const MAX_OTP_ATTEMPTS = 5;
+const E164_PHONE_REGEX = /^\+[1-9]\d{9,14}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface AuthResult {
   user: SafeUser;
@@ -37,90 +34,72 @@ export interface AuthResult {
 export interface RequestResetOtpResult {
   message: string;
   channel: OtpChannel;
-  maskedTarget: string;
   expiresInSeconds: number;
-  devOtp?: string;
+  cooldownSeconds: number;
 }
 
-export interface RequestRegistrationOtpResult {
+export interface RequestOtpDeliveryResult {
   message: string;
-  maskedEmail: string;
-  maskedPhone: string;
+  channel: OtpChannel;
+  maskedTarget: string;
   expiresInSeconds: number;
-  devEmailOtp?: string;
-  devPhoneOtp?: string;
+  cooldownSeconds: number;
 }
 
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger(AuthService.name);
-
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
-    @InjectRepository(OtpCode)
-    private readonly otpRepository: Repository<OtpCode>,
+    private readonly otpService: OtpService,
   ) {}
 
-  async requestRegistrationOtps(
+  async requestRegistrationOtp(
     dto: RegisterDto,
-  ): Promise<RequestRegistrationOtpResult> {
+    requestIp: string | null = null,
+  ): Promise<RequestOtpDeliveryResult> {
     const email = dto.email.trim().toLowerCase();
     const phoneNumber = normalizePhoneNumber(dto.phoneNumber);
+    const channel = dto.channel ?? OtpChannel.EMAIL;
 
     await this.assertUniqueEmailAndPhone(email, phoneNumber);
 
-    const emailOtp = await this.issueOtp({
+    const target = channel === OtpChannel.EMAIL ? email : phoneNumber;
+    const summary = await this.otpService.issueAndSendOtp({
       userId: null,
-      purpose: OtpPurpose.REGISTER_EMAIL,
-      channel: OtpChannel.EMAIL,
-      target: email,
+      purpose: OtpPurpose.SIGNUP,
+      channel,
+      target,
+      requestIp,
     });
 
-    const phoneOtp = await this.issueOtp({
-      userId: null,
-      purpose: OtpPurpose.REGISTER_PHONE,
-      channel: OtpChannel.PHONE,
-      target: phoneNumber,
-    });
-
-    const maskedEmail = this.maskTarget(OtpChannel.EMAIL, email);
-    const maskedPhone = this.maskTarget(OtpChannel.PHONE, phoneNumber);
-    const isProduction = this.isProduction();
+    const maskedTarget = this.maskTarget(channel, target);
+    const channelText =
+      channel === OtpChannel.EMAIL ? 'email address' : 'mobile number';
 
     return {
-      message: `OTPs sent to your email (${maskedEmail}) and mobile number (${maskedPhone}).`,
-      maskedEmail,
-      maskedPhone,
-      expiresInSeconds: OTP_EXPIRY_SECONDS,
-      ...(isProduction ? {} : { devEmailOtp: emailOtp, devPhoneOtp: phoneOtp }),
+      message: `A 6-digit verification OTP has been sent to your ${channelText} (${maskedTarget}).`,
+      channel,
+      maskedTarget,
+      expiresInSeconds: summary.expiresInSeconds,
+      cooldownSeconds: summary.cooldownSeconds,
     };
   }
 
   async register(registerDto: CompleteRegistrationDto): Promise<AuthResult> {
     const email = registerDto.email.trim().toLowerCase();
     const phoneNumber = normalizePhoneNumber(registerDto.phoneNumber);
+    const channel = registerDto.channel ?? OtpChannel.EMAIL;
 
     await this.assertUniqueEmailAndPhone(email, phoneNumber);
 
-    const emailOtpRecord = await this.validateActiveOtp(
-      email,
-      OtpPurpose.REGISTER_EMAIL,
-      registerDto.emailOtp,
-      'Email',
-    );
-    const phoneOtpRecord = await this.validateActiveOtp(
-      phoneNumber,
-      OtpPurpose.REGISTER_PHONE,
-      registerDto.phoneOtp,
-      'Mobile',
-    );
-
-    const now = new Date();
-    emailOtpRecord.usedAt = now;
-    phoneOtpRecord.usedAt = now;
-    await this.otpRepository.save([emailOtpRecord, phoneOtpRecord]);
+    const target = channel === OtpChannel.EMAIL ? email : phoneNumber;
+    await this.otpService.verifyOtp({
+      target,
+      purpose: OtpPurpose.SIGNUP,
+      code: registerDto.otp,
+      consume: true,
+    });
 
     const passwordHash = await bcrypt.hash(
       registerDto.password,
@@ -131,11 +110,13 @@ export class AuthService {
       name: registerDto.name.trim(),
       email,
       phoneNumber,
+      emailVerified: channel === OtpChannel.EMAIL,
+      phoneVerified: channel === OtpChannel.PHONE,
       passwordHash,
       role: UserRole.USER,
     });
 
-    return this.buildAuthResult(createdUser);
+    return this.buildAuthResult(createdUser, false);
   }
 
   async login(loginDto: LoginDto): Promise<AuthResult> {
@@ -144,6 +125,12 @@ export class AuthService {
 
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
+    }
+
+    if (user.isBlocked) {
+      throw new UnauthorizedException(
+        'This account has been suspended. Please contact support.',
+      );
     }
 
     const isPasswordValid = await bcrypt.compare(
@@ -160,56 +147,60 @@ export class AuthService {
 
   async requestResetOtp(
     dto: RequestResetOtpDto,
+    requestIp: string | null = null,
   ): Promise<RequestResetOtpResult> {
-    const { user, channel, target } =
-      await this.usersService.findByEmailOrPhone(dto.identifier);
+    const { channel, target, user } = await this.resolveResetInput(
+      dto.identifier,
+      dto.channel,
+    );
 
-    if (!user) {
-      throw new BadRequestException(
-        'No account found with that email or mobile number',
-      );
+    let expiresInSeconds = this.otpService.getExpiryMinutes() * 60;
+    let cooldownSeconds = this.otpService.getCooldownSeconds();
+
+    if (user) {
+      const summary = await this.otpService.issueAndSendOtp({
+        userId: user.id,
+        purpose: OtpPurpose.RESET_PASSWORD,
+        channel,
+        target,
+        requestIp,
+      });
+      expiresInSeconds = summary.expiresInSeconds;
+      cooldownSeconds = summary.cooldownSeconds;
+    } else {
+      await this.otpService.enforceResetProbeRateLimit(requestIp);
     }
 
-    const otpChannel =
-      channel === 'EMAIL' ? OtpChannel.EMAIL : OtpChannel.PHONE;
-
-    const otp = await this.issueOtp({
-      userId: user.id,
-      purpose: OtpPurpose.RESET_PASSWORD,
-      channel: otpChannel,
-      target,
-    });
-
-    const maskedTarget = this.maskTarget(otpChannel, target);
-    const channelLabel =
-      otpChannel === OtpChannel.EMAIL ? 'email' : 'mobile number';
-
+    // Generic message regardless of account existence to prevent user enumeration.
     return {
-      message: `A 6-digit OTP has been sent to your ${channelLabel} (${maskedTarget}).`,
-      channel: otpChannel,
-      maskedTarget,
-      expiresInSeconds: OTP_EXPIRY_SECONDS,
-      ...(this.isProduction() ? {} : { devOtp: otp }),
+      message:
+        'If an account matches those details, a 6-digit verification OTP has been sent. It expires in 5 minutes.',
+      channel,
+      expiresInSeconds,
+      cooldownSeconds,
     };
   }
 
   async verifyResetOtp(
     dto: VerifyResetOtpDto,
   ): Promise<{ valid: boolean; message: string }> {
-    const { user, target } = await this.usersService.findByEmailOrPhone(
+    const { target, user } = await this.resolveResetInput(
       dto.identifier,
+      dto.channel,
     );
 
     if (!user) {
-      throw new BadRequestException('Invalid email, mobile number, or OTP');
+      throw new BadRequestException(
+        'Invalid or expired OTP. Please request a new OTP.',
+      );
     }
 
-    await this.validateActiveOtp(
+    await this.otpService.verifyOtp({
       target,
-      OtpPurpose.RESET_PASSWORD,
-      dto.otp,
-      'Reset',
-    );
+      purpose: OtpPurpose.RESET_PASSWORD,
+      code: dto.otp,
+      consume: false,
+    });
 
     return {
       valid: true,
@@ -220,23 +211,23 @@ export class AuthService {
   async resetPasswordWithOtp(
     dto: ResetPasswordWithOtpDto,
   ): Promise<{ message: string }> {
-    const { user, target } = await this.usersService.findByEmailOrPhone(
+    const { target, user } = await this.resolveResetInput(
       dto.identifier,
+      dto.channel,
     );
 
     if (!user) {
-      throw new BadRequestException('Invalid email, mobile number, or OTP');
+      throw new BadRequestException(
+        'Invalid or expired OTP. Please request a new OTP.',
+      );
     }
 
-    const otpRecord = await this.validateActiveOtp(
+    await this.otpService.verifyOtp({
       target,
-      OtpPurpose.RESET_PASSWORD,
-      dto.otp,
-      'Reset',
-    );
-
-    otpRecord.usedAt = new Date();
-    await this.otpRepository.save(otpRecord);
+      purpose: OtpPurpose.RESET_PASSWORD,
+      code: dto.otp,
+      consume: true,
+    });
 
     const passwordHash = await bcrypt.hash(
       dto.newPassword,
@@ -247,6 +238,149 @@ export class AuthService {
     return {
       message: 'Password reset successfully. You can now sign in.',
     };
+  }
+
+  async requestAccountVerificationOtp(
+    userId: string,
+    dto: RequestVerifyAccountOtpDto,
+    requestIp: string | null = null,
+  ): Promise<RequestOtpDeliveryResult> {
+    const { user, target } = await this.resolveAccountVerificationTarget(
+      userId,
+      dto.channel,
+      dto.phoneNumber,
+    );
+
+    const summary = await this.otpService.issueAndSendOtp({
+      userId: user.id,
+      purpose: OtpPurpose.VERIFY_ACCOUNT,
+      channel: dto.channel,
+      target,
+      requestIp,
+    });
+
+    const maskedTarget = this.maskTarget(dto.channel, target);
+    const channelText =
+      dto.channel === OtpChannel.EMAIL ? 'email address' : 'mobile number';
+
+    return {
+      message: `A 6-digit verification OTP has been sent to your ${channelText} (${maskedTarget}).`,
+      channel: dto.channel,
+      maskedTarget,
+      expiresInSeconds: summary.expiresInSeconds,
+      cooldownSeconds: summary.cooldownSeconds,
+    };
+  }
+
+  async confirmAccountVerification(
+    userId: string,
+    dto: ConfirmVerifyAccountOtpDto,
+  ): Promise<{ user: SafeUser; message: string }> {
+    const { user, target } = await this.resolveAccountVerificationTarget(
+      userId,
+      dto.channel,
+      dto.phoneNumber,
+    );
+
+    await this.otpService.verifyOtp({
+      target,
+      purpose: OtpPurpose.VERIFY_ACCOUNT,
+      code: dto.otp,
+      consume: true,
+    });
+
+    const updated = await this.usersService.markVerified(
+      user.id,
+      dto.channel === OtpChannel.EMAIL
+        ? { emailVerified: true }
+        : { phoneVerified: true, phoneNumber: target },
+    );
+
+    return {
+      user: this.usersService.toSafeUser(updated ?? user),
+      message:
+        dto.channel === OtpChannel.EMAIL
+          ? 'Email verified successfully.'
+          : 'Mobile number verified successfully.',
+    };
+  }
+
+  private async resolveResetInput(
+    rawIdentifier: string,
+    explicitChannel?: OtpChannel,
+  ): Promise<{
+    channel: OtpChannel;
+    target: string;
+    user: User | null;
+  }> {
+    const trimmed = rawIdentifier.trim();
+    const isEmailInput =
+      explicitChannel === OtpChannel.EMAIL ||
+      (!explicitChannel && trimmed.includes('@'));
+
+    if (isEmailInput) {
+      if (!EMAIL_REGEX.test(trimmed)) {
+        throw new BadRequestException('Please enter a valid email address');
+      }
+      const target = trimmed.toLowerCase();
+      const user = await this.usersService.findByEmail(target);
+      return { channel: OtpChannel.EMAIL, target, user };
+    }
+
+    const normalizedPhone = normalizePhoneNumber(trimmed);
+    if (!E164_PHONE_REGEX.test(normalizedPhone)) {
+      throw new BadRequestException(
+        'Enter mobile number in E.164 format (e.g. +919876543210)',
+      );
+    }
+
+    const user = await this.usersService.findByPhoneNumber(normalizedPhone);
+    return {
+      channel: OtpChannel.PHONE,
+      target: normalizedPhone,
+      user,
+    };
+  }
+
+  private async resolveAccountVerificationTarget(
+    userId: string,
+    channel: OtpChannel,
+    submittedPhone?: string,
+  ): Promise<{ user: User; target: string }> {
+    const user = await this.usersService.findById(userId);
+    if (!user) {
+      throw new UnauthorizedException('User account no longer exists');
+    }
+
+    if (channel === OtpChannel.EMAIL) {
+      if (user.emailVerified) {
+        throw new BadRequestException('Your email is already verified.');
+      }
+      return { user, target: user.email };
+    }
+
+    const target = submittedPhone
+      ? normalizePhoneNumber(submittedPhone)
+      : user.phoneNumber;
+
+    if (!target || !E164_PHONE_REGEX.test(target)) {
+      throw new BadRequestException(
+        'Enter mobile number in E.164 format (e.g. +919876543210)',
+      );
+    }
+
+    if (user.phoneVerified && user.phoneNumber === target) {
+      throw new BadRequestException('Your mobile number is already verified.');
+    }
+
+    const existingOwner = await this.usersService.findByPhoneNumber(target);
+    if (existingOwner && existingOwner.id !== user.id) {
+      throw new ConflictException(
+        'An account with this mobile number already exists',
+      );
+    }
+
+    return { user, target };
   }
 
   private async assertUniqueEmailAndPhone(
@@ -265,99 +399,6 @@ export class AuthService {
         'An account with this mobile number already exists',
       );
     }
-  }
-
-  private async issueOtp(params: {
-    userId: string | null;
-    purpose: OtpPurpose;
-    channel: OtpChannel;
-    target: string;
-  }): Promise<string> {
-    await this.otpRepository.update(
-      { target: params.target, purpose: params.purpose, usedAt: IsNull() },
-      { usedAt: new Date() },
-    );
-
-    const otp = crypto.randomInt(100000, 1000000).toString();
-    const expiresAt = new Date(Date.now() + OTP_EXPIRY_SECONDS * 1000);
-
-    const record = this.otpRepository.create({
-      userId: params.userId,
-      purpose: params.purpose,
-      channel: params.channel,
-      target: params.target,
-      codeHash: this.hashOtp(otp),
-      attempts: 0,
-      expiresAt,
-      usedAt: null,
-    });
-
-    await this.otpRepository.save(record);
-
-    const masked = this.maskTarget(params.channel, params.target);
-    this.logger.log(
-      `[OTP][${params.purpose}][${params.channel}] Code for ${masked}: ${otp}`,
-    );
-
-    return otp;
-  }
-
-  private async validateActiveOtp(
-    target: string,
-    purpose: OtpPurpose,
-    submittedOtp: string,
-    label: string,
-  ): Promise<OtpCode> {
-    const otpRecord = await this.otpRepository.findOne({
-      where: { target, purpose, usedAt: IsNull() },
-      order: { createdAt: 'DESC' },
-    });
-
-    if (!otpRecord) {
-      throw new BadRequestException(
-        `No active ${label.toLowerCase()} OTP found. Please request a new OTP.`,
-      );
-    }
-
-    if (otpRecord.expiresAt.getTime() < Date.now()) {
-      otpRecord.usedAt = new Date();
-      await this.otpRepository.save(otpRecord);
-      throw new BadRequestException(
-        `${label} OTP has expired. Please request a new OTP.`,
-      );
-    }
-
-    if (otpRecord.attempts >= MAX_OTP_ATTEMPTS) {
-      otpRecord.usedAt = new Date();
-      await this.otpRepository.save(otpRecord);
-      throw new BadRequestException(
-        `Too many invalid ${label.toLowerCase()} OTP attempts. Please request a new OTP.`,
-      );
-    }
-
-    const expectedHash = Buffer.from(otpRecord.codeHash, 'hex');
-    const actualHash = Buffer.from(this.hashOtp(submittedOtp), 'hex');
-    const isMatch =
-      expectedHash.length === actualHash.length &&
-      crypto.timingSafeEqual(expectedHash, actualHash);
-
-    if (!isMatch) {
-      otpRecord.attempts += 1;
-      await this.otpRepository.save(otpRecord);
-      throw new BadRequestException(
-        `Invalid ${label.toLowerCase()} OTP. Please check and try again.`,
-      );
-    }
-
-    return otpRecord;
-  }
-
-  private isProduction(): boolean {
-    return this.configService.get<string>('NODE_ENV') === 'production';
-  }
-
-  private hashOtp(otp: string): string {
-    return crypto.createHash('sha256').update(otp).digest('hex');
   }
 
   private maskTarget(channel: OtpChannel, target: string): string {

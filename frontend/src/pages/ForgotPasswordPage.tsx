@@ -11,7 +11,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { PasswordToggle } from '../components/ui/PasswordToggle';
 import { useAuth } from '../context/AuthContext';
-import { RequestOtpResponse } from '../types/auth';
+import { OtpChannelType, RequestOtpResponse } from '../types/auth';
 import {
   extractApiErrorMessage,
   validateRegisterPassword,
@@ -24,6 +24,7 @@ export function ForgotPasswordPage() {
   const navigate = useNavigate();
 
   const [step, setStep] = useState<ResetStep>('REQUEST');
+  const [channel, setChannel] = useState<OtpChannelType>('EMAIL');
   const [identifier, setIdentifier] = useState('');
   const [otpChallenge, setOtpChallenge] = useState<RequestOtpResponse | null>(
     null,
@@ -43,7 +44,7 @@ export function ForgotPasswordPage() {
   }
 
   const handleVerifyOtp = async (otp: string) => {
-    await api.post('/auth/password/verify-otp', { identifier, otp });
+    await api.post('/auth/password/verify-otp', { identifier, channel, otp });
     setVerifiedOtp(otp);
     setStep('NEW_PASSWORD');
   };
@@ -66,6 +67,7 @@ export function ForgotPasswordPage() {
     try {
       await api.post('/auth/password/reset', {
         identifier,
+        channel,
         otp: verifiedOtp,
         newPassword,
       });
@@ -87,9 +89,7 @@ export function ForgotPasswordPage() {
     },
     VERIFY_OTP: {
       title: 'Enter verification OTP',
-      subtitle: otpChallenge
-        ? `Enter the 6-digit OTP sent to ${otpChallenge.maskedTarget}.`
-        : 'Enter the 6-digit OTP to continue.',
+      subtitle: `Check your ${channel === 'EMAIL' ? 'email inbox' : 'SMS messages'} for the 6-digit verification code.`,
     },
     NEW_PASSWORD: {
       title: 'Set a new password',
@@ -111,8 +111,9 @@ export function ForgotPasswordPage() {
       {step === 'REQUEST' && (
         <OtpRequestForm
           submitLabel="Send Reset OTP"
-          loadingText="Generating OTP..."
-          onSent={(result, normalized) => {
+          loadingText="Sending OTP..."
+          onSent={(result, normalized, chosenChannel) => {
+            setChannel(chosenChannel);
             setIdentifier(normalized);
             setOtpChallenge(result);
             setStep('VERIFY_OTP');
@@ -123,6 +124,7 @@ export function ForgotPasswordPage() {
       {step === 'VERIFY_OTP' && otpChallenge && (
         <OtpVerifyForm
           identifier={identifier}
+          channel={channel}
           otpResponse={otpChallenge}
           submitLabel="Verify OTP"
           loadingText="Verifying OTP..."
