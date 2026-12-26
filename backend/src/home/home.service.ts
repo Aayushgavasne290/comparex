@@ -94,11 +94,13 @@ export class HomeService {
   }
 
   private async getFdSummary(): Promise<TableSummaryResult> {
+    const now = new Date();
     const rows = await this.fdRepo
       .createQueryBuilder('fd')
       .innerJoinAndSelect('fd.bank', 'bank')
       .where('fd.isActive = :active', { active: true })
       .andWhere('bank.isActive = :bankActive', { bankActive: true })
+      .andWhere('(fd.expiresAt IS NULL OR fd.expiresAt > :now)', { now })
       .orderBy('fd.lastUpdated', 'DESC')
       .addOrderBy('fd.interestRate', 'DESC')
       .getMany();
@@ -180,6 +182,7 @@ export class HomeService {
          INNER JOIN banks b ON b.id = lp.bank_id
          WHERE lp.is_active = true
            AND b.is_active = true
+           AND (lp.expires_at IS NULL OR lp.expires_at > NOW())
            AND UPPER(lp.loan_type::text) = 'HOME'
          ORDER BY lp.last_updated DESC, lp.interest_rate ASC`,
       )) as Array<{
@@ -256,7 +259,9 @@ export class HomeService {
         `SELECT cc.id, b.name AS bank_name, cc.max_cashback_rate, cc.last_updated, cc.last_verified
          FROM credit_cards cc
          INNER JOIN banks b ON b.id = cc.bank_id
-         WHERE cc.is_active = true AND b.is_active = true
+         WHERE cc.is_active = true
+           AND b.is_active = true
+           AND (cc.expires_at IS NULL OR cc.expires_at > NOW())
          ORDER BY cc.last_updated DESC, cc.max_cashback_rate DESC`,
       )) as Array<{
         id: string;

@@ -5,9 +5,7 @@ import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { PasswordToggle } from '../components/ui/PasswordToggle';
-import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { useAuth } from '../context/AuthContext';
-import { ROLE_OPTIONS, UserRole } from '../types/auth';
 import {
   extractApiErrorMessage,
   validateEmail,
@@ -26,7 +24,6 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [accessRole, setAccessRole] = useState<UserRole>('USER');
   const [rememberMe, setRememberMe] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -54,16 +51,12 @@ export function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      const signedInUser = await login({
+      await login({
         email: email.trim().toLowerCase(),
         password,
         rememberMe,
       });
-      const destination =
-        accessRole === 'ADMIN' && signedInUser.role === 'ADMIN'
-          ? '/admin'
-          : '/dashboard';
-      navigate(destination, { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setServerError(
         extractApiErrorMessage(err, 'Invalid email or password'),
@@ -138,13 +131,6 @@ export function LoginPage() {
             }
           />
         </div>
-
-        <SegmentedControl
-          label="Access role"
-          options={ROLE_OPTIONS}
-          value={accessRole}
-          onChange={setAccessRole}
-        />
 
         <label
           htmlFor="login-remember-me"

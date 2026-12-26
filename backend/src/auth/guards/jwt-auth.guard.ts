@@ -58,9 +58,9 @@ export class JwtAuthGuard implements CanActivate {
 
       const user = await this.usersService.findById(payload.sub);
 
-      if (!user) {
+      if (!user || user.isBlocked) {
         this.clearStaleCookie(response);
-        throw new UnauthorizedException('User account no longer exists');
+        throw new UnauthorizedException('User account is inactive or unavailable');
       }
 
       // Attach safe user object (no passwordHash) to the request for controllers/guards.
