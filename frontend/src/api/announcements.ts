@@ -28,14 +28,17 @@ export async function fetchActiveAnnouncements(): Promise<AnnouncementItem[]> {
 }
 
 export async function fetchAdminAnnouncements(): Promise<AnnouncementItem[]> {
-  const response = await api.get<AnnouncementItem[]>('/announcements/admin');
+  const response = await api.get<AnnouncementItem[]>('/api/admin/announcements');
   return response.data;
 }
 
 export async function createAnnouncement(
   payload: SaveAnnouncementInput,
 ): Promise<AnnouncementItem> {
-  const response = await api.post<AnnouncementItem>('/announcements', payload);
+  const response = await api.post<AnnouncementItem>(
+    '/api/admin/announcements',
+    payload,
+  );
   return response.data;
 }
 
@@ -44,12 +47,12 @@ export async function updateAnnouncement(
   payload: Partial<SaveAnnouncementInput>,
 ): Promise<AnnouncementItem> {
   const response = await api.patch<AnnouncementItem>(
-    `/announcements/${id}`,
+    `/api/admin/announcements/${id}`,
     payload,
   );
   return response.data;
 }
 
 export async function deleteAnnouncement(id: string): Promise<void> {
-  await api.delete(`/announcements/${id}`);
+  await api.delete(`/api/admin/announcements/${id}`);
 }
