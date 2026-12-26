@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { fetchFdInstitutions } from '../api/fd';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
 import { BankLogo } from '../components/fd/BankLogo';
 import { AnimeAvatar, getUserAvatar } from '../components/ui/AnimeAvatar';
@@ -9,6 +10,7 @@ import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { useAuth } from '../context/AuthContext';
 import {
   BANK_FD_INSTITUTIONS,
+  BankFdInstitution,
   CalculatedFdOffer,
   calculateFdOffers,
   calculateFdSplitSuggestion,
@@ -27,16 +29,11 @@ const CATEGORY_OPTIONS = [
   { value: 'SENIOR', label: 'Senior Citizen' },
 ] as const;
 
-const TYPE_FILTER_OPTIONS = [
-  { value: 'ALL', label: `All (${BANK_FD_INSTITUTIONS.length})` },
-  { value: 'PUBLIC_BANK', label: 'Public' },
-  { value: 'PRIVATE_BANK', label: 'Private' },
-  { value: 'NBFC', label: 'NBFC' },
-] as const;
-
 export function FdComparePage() {
   const { user } = useAuth();
 
+  const [institutions, setInstitutions] =
+    useState<BankFdInstitution[]>(BANK_FD_INSTITUTIONS);
   const [activeTopTab, setActiveTopTab] = useState<TopTab>('FD');
   const [amountInput, setAmountInput] = useState('500000');
   const [durationInput, setDurationInput] = useState('3');
@@ -45,6 +42,33 @@ export function FdComparePage() {
   const [typeFilter, setTypeFilter] = useState<InstitutionType | 'ALL'>('ALL');
   const [selectedOffer, setSelectedOffer] = useState<CalculatedFdOffer | null>(
     null,
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetchFdInstitutions()
+      .then((res) => {
+        if (active && res.totalStoredProducts > 0) {
+          setInstitutions(res.institutions);
+        }
+      })
+      .catch(() => {
+        // Keep bundled fallback rates if backend is temporarily unreachable.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const typeFilterOptions = useMemo(
+    () =>
+      [
+        { value: 'ALL', label: `All (${institutions.length})` },
+        { value: 'PUBLIC_BANK', label: 'Public' },
+        { value: 'PRIVATE_BANK', label: 'Private' },
+        { value: 'NBFC', label: 'NBFC' },
+      ] as const,
+    [institutions.length],
   );
 
   const principal = useMemo(() => {
@@ -72,8 +96,9 @@ export function FdComparePage() {
         durationMonths,
         category,
         typeFilter,
+        institutions,
       }),
-    [principal, durationMonths, category, typeFilter],
+    [principal, durationMonths, category, typeFilter, institutions],
   );
 
   const bestOffer = offers[0] ?? null;
@@ -94,8 +119,9 @@ export function FdComparePage() {
       durationMonths,
       category,
       typeFilter,
+      institutions,
     });
-  }, [hasMaturityAboveLimit, principal, durationMonths, category, typeFilter]);
+  }, [hasMaturityAboveLimit, principal, durationMonths, category, typeFilter, institutions]);
 
   const topTabClass = (tab: TopTab) =>
     `px-4 py-4 text-sm font-medium transition border-b-2 whitespace-nowrap ${
@@ -301,7 +327,7 @@ export function FdComparePage() {
                   {/* Institution Filter */}
                   <SegmentedControl
                     label="Institution filter"
-                    options={TYPE_FILTER_OPTIONS}
+                    options={typeFilterOptions}
                     value={typeFilter}
                     onChange={setTypeFilter}
                   />
@@ -704,8 +730,10 @@ export function FdComparePage() {
 
         <p className="mt-10 text-center text-xs text-slate-400">
           Indicative retail FD rates (&lt; ₹3 Crore) compiled from public bank
-          &amp; NBFC schedules ({BANK_FD_INSTITUTIONS[0].lastUpdated}). Verify
-          final rates on the institution&apos;s official website before booking.
+          &amp; NBFC schedules (
+          {institutions[0]?.lastUpdated ?? BANK_FD_INSTITUTIONS[0].lastUpdated}).
+          Verify final rates on the institution&apos;s official website before
+          booking.
         </p>
       </main>
 
