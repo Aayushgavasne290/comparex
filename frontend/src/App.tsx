@@ -9,6 +9,7 @@ import { FdComparePage } from './pages/FdComparePage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { LoanComparePage } from './pages/LoanComparePage';
 import { LoginPage } from './pages/LoginPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { RegisterPage } from './pages/RegisterPage';
 
 export function App() {
@@ -67,7 +68,7 @@ export function App() {
           />
 
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

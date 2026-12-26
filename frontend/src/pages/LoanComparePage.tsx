@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { compareLoans, LoanOfferItem, LoanType } from '../api/loans';
 import { AiFaqSection, FaqItem } from '../components/AiFaqSection';
 import { CibilScoreGate } from '../components/CibilScoreGate';
+import {
+  EmptyResultsIllustration,
+  ErrorReconnectIllustration,
+} from '../components/illustrations/FlowStateIllustrations';
 import { BankBadge } from '../components/loans/BankBadge';
 import { LoanBreakdownModal } from '../components/loans/LoanBreakdownModal';
 import { Navbar } from '../components/Navbar';
@@ -303,9 +307,14 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
           {error && (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700"
+              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700"
             >
-              <span>{error}</span>
+              <div className="flex items-center gap-3">
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-rose-200/70 bg-white p-0.5">
+                  <ErrorReconnectIllustration className="h-full w-full" />
+                </div>
+                <span>{error}</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setRetryCount((prev) => prev + 1)}
@@ -482,7 +491,10 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
               </section>
             </>
           ) : (
-            <div className="rounded-[20px] border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+            <div className="rounded-[20px] border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+              <div className="mx-auto mb-3 h-36 w-36">
+                <EmptyResultsIllustration className="h-full w-full" />
+              </div>
               No loan offers matched this amount and tenure. Try adjusting your
               loan amount or tenure slider.
             </div>
