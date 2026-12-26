@@ -7,6 +7,7 @@ import {
   MIN_CIBIL_SCORE,
   useCibilScore,
 } from '../utils/cibil';
+import { CibilGaugeIllustration } from './illustrations/FlowStateIllustrations';
 import { CompareXLogo } from './ui/CompareXLogo';
 
 interface CibilScoreGateProps {
@@ -62,25 +63,36 @@ export function CibilScoreGate({ toolName, children }: CibilScoreGateProps) {
     return (
       <section
         aria-label="CIBIL score setup"
-        className="mx-auto max-w-xl px-4 py-10 sm:px-6"
+        className="mx-auto max-w-3xl px-4 py-10 sm:px-6"
       >
         <div className="rounded-[24px] border border-slate-200/90 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <CompareXLogo theme="light" size="sm" />
-            <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#155eef]">
-              Credit Profile Required
+          <div className="grid items-center gap-6 md:grid-cols-[1fr_210px]">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <CompareXLogo theme="light" size="sm" />
+                <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#155eef]">
+                  Credit Profile Required
+                </div>
+              </div>
+
+              <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
+                {isInitialEntry
+                  ? `Enter your CIBIL score to open ${toolName}`
+                  : 'Update your CIBIL score'}
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-slate-500">
+                CompareX checks your CIBIL score before opening {toolName} so
+                eligibility notes and lender thresholds match your profile.
+              </p>
+            </div>
+
+            <div className="mx-auto w-44 shrink-0 sm:w-48">
+              <CibilGaugeIllustration
+                score={isValidCibilScore(parsedPreview) ? parsedPreview : 750}
+                className="h-auto w-full"
+              />
             </div>
           </div>
-
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
-            {isInitialEntry
-              ? `Enter your CIBIL score to open ${toolName}`
-              : 'Update your CIBIL score'}
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-500">
-            CompareX checks your CIBIL score before opening {toolName} so
-            eligibility notes and lender thresholds match your profile.
-          </p>
 
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
             <div>
