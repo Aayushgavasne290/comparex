@@ -160,7 +160,7 @@ export function AiAssistantPage() {
               )}
             </div>
 
-            <div className="mx-auto hidden w-36 shrink-0 sm:block md:w-40">
+            <div className="mx-auto w-28 shrink-0 sm:w-36 md:w-40">
               <AiCompanionIllustration className="h-auto w-full rounded-2xl shadow-lg" />
             </div>
           </div>

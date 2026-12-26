@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { askCompareXAi } from '../api/ai';
 import { FaqAssistantAnswer } from '../utils/faqAssistant';
+import { AiCompanionIllustration } from './illustrations/FlowStateIllustrations';
 
 export interface FaqItem {
   question: string;
@@ -101,13 +102,9 @@ export function AiFaqSection({
       className="mt-10 overflow-hidden rounded-[22px] border border-slate-200/90 bg-white shadow-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0f172a] px-6 py-4 text-white">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/95 p-1 shadow-sm ring-1 ring-white/20">
-            <img
-              src="/comparex-mark.png"
-              alt="CompareX logo"
-              className="h-full w-full object-contain"
-            />
+        <div className="flex items-center gap-3.5">
+          <div className="group h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-white p-0.5 shadow-sm">
+            <AiCompanionIllustration className="h-full w-full" />
           </div>
           <div>
             <h2 className="text-base font-bold text-white">{title}</h2>
@@ -118,7 +115,7 @@ export function AiFaqSection({
         </div>
 
         <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-200">
-          Rules + Qwen 2.5 AI Fallback
+          Qwen 2.5 AI + Rules
         </span>
       </div>
 
