@@ -40,11 +40,13 @@ export class LoansService {
   ) {}
 
   async compareLoans(query: CompareLoansDto): Promise<CompareLoansResponse> {
+    const now = new Date();
     const rows = await this.loanRepo
       .createQueryBuilder('loan')
       .innerJoinAndSelect('loan.bank', 'bank')
       .where('loan.isActive = :active', { active: true })
       .andWhere('bank.isActive = :bankActive', { bankActive: true })
+      .andWhere('(loan.expiresAt IS NULL OR loan.expiresAt > :now)', { now })
       .andWhere('loan.loanType = :loanType', { loanType: query.loanType })
       .andWhere('loan.minAmount <= :amount', { amount: query.amount })
       .andWhere('loan.maxAmount >= :amount', { amount: query.amount })

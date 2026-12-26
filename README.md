@@ -78,8 +78,9 @@ comparex/
 │   │   ├── auth/                # Auth controller, service, DTOs, JWT & Role guards
 │   │   ├── users/               # User entity & service
 │   │   ├── banks/               # Bank entity & data models
-│   │   ├── fd/                  # Fixed Deposit module (M2)
-│   │   └── seed.ts              # Default admin seeding script
+│   │   ├── admin/               # Hidden admin auth, guard, CRUD, CSV & audit log
+│   │   ├── fd/                  # Fixed Deposit module
+│   │   └── database/seed.ts     # Environment-driven admin seeding script
 │   └── .env.example             # Environment variable template
 │
 └── frontend/                    # React + Tailwind UI (Port 5173)
@@ -87,7 +88,7 @@ comparex/
         ├── api/                 # Configured Axios client (withCredentials)
         ├── components/          # ProtectedRoute, AuthLayout & shared UI
         ├── context/             # AuthContext (session state)
-        ├── pages/               # Login, Register, Dashboard, Admin views
+        ├── pages/               # Login, Register, Dashboard & comparison views
         ├── types/               # TypeScript interfaces
         └── utils/               # Client-side validation helpers
 ```
@@ -124,16 +125,75 @@ DB_USER=postgres
 DB_PASS=your_password
 DB_NAME=comparex
 JWT_SECRET=your_super_secret_key
+
+# Email OTP (Gmail SMTP)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your_gmail@gmail.com
+SMTP_PASS=your_16_char_gmail_app_password
+MAIL_FROM=CompareX <your_gmail@gmail.com>
+
+# SMS OTP (Twilio)
+SMS_ENABLED=false
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_PHONE_NUMBER=
+TWILIO_VERIFY_SERVICE_SID=
+
+# OTP Rules
+OTP_EXPIRY_MINUTES=5
+OTP_RESEND_COOLDOWN_SECONDS=45
+OTP_MAX_PER_HOUR=5
+
+# Hidden Admin Portal & Seeding (keep private)
+ADMIN_BASE_PATH=/secure-admin-portal
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
+FRONTEND_ORIGIN=http://localhost:5173
 ```
 
 </details>
 
-### 2. Run the Backend (Port 3000)
+### 2. Configuring Gmail App Password & Twilio (Real OTP Delivery)
+
+CompareX never prints or displays OTPs in the UI, API responses, or server logs. Configure real delivery in `backend/.env`:
+
+#### A. Gmail App Password (Email OTPs)
+1. Enable **2-Step Verification** on the Google account you want to send emails from (**Google Account -> Security -> 2-Step Verification**).
+2. Create an App Password (**Google Account -> Security -> App passwords** or `https://myaccount.google.com/apppasswords`), choose **Mail** and **Windows Computer / Other**, and copy the 16-character code.
+3. Add these values to `backend/.env` (no quotes needed; remove spaces from the App Password if preferred):
+   ```env
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=your_gmail@gmail.com
+   SMTP_PASS=your_16_char_app_password
+   MAIL_FROM=CompareX <your_gmail@gmail.com>
+   ```
+
+#### B. Twilio SMS (Phone OTPs in E.164 Format)
+1. Create or log into a **Twilio Console** account (`https://console.twilio.com`).
+2. Copy your **Account SID** and **Auth Token** from the Twilio Console dashboard.
+3. Buy or claim a **Twilio SMS-capable Phone Number** (for Trial accounts, also verify recipient phone numbers in **Phone Numbers -> Verified Caller IDs**; all numbers must be in E.164 format such as `+919876543210`). Optionally, you can provide a **Verify Service SID** (`TWILIO_VERIFY_SERVICE_SID`) instead of `TWILIO_PHONE_NUMBER`.
+4. Add these variables to `backend/.env`:
+   ```env
+   SMS_ENABLED=true
+   TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+   TWILIO_AUTH_TOKEN=your_twilio_auth_token
+   TWILIO_PHONE_NUMBER=+1XXXXXXXXXX
+   ```
+5. To skip SMS delivery in local development without calling Twilio, set `SMS_ENABLED=false` (logs only `"SMS skipped"` with no OTP).
+
+### 3. Run the Backend (Port 3000)
+
+Configure `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env` first (no hardcoded credentials exist in source), then seed the admin and product tables:
 
 ```powershell
 cd backend
 npm install
-npm run seed        # Creates the default admin account
+npm run seed:admin  # Reads ADMIN_EMAIL & ADMIN_PASSWORD from .env
+npm run seed:fd     # Seeds FD banks & rate slabs
+npm run seed:loans  # Seeds loan products
+npm run seed:cards  # Seeds credit cards
 npm run start:dev   # Starts API at http://localhost:3000
 ```
 
@@ -144,7 +204,18 @@ cd backend
 npm test
 ```
 
-### 3. Run the Frontend (Port 5173)
+### 4. Accessing the Hidden Admin Operations Panel
+
+The public interface intentionally contains **no links, buttons, or references** to the admin panel.
+1. Set `ADMIN_BASE_PATH` (defaults to `/secure-admin-portal`), `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `backend/.env`, plus valid Gmail SMTP settings (`SMTP_*`) so Email OTPs can be delivered.
+2. Run `cd backend && npm run seed:admin` to create or promote the administrator account from `.env`.
+3. Restart `frontend` (`cd frontend && npm run dev`) so Vite reads `ADMIN_BASE_PATH`.
+4. Navigate directly to `http://localhost:5173<ADMIN_BASE_PATH>` (e.g. `http://localhost:5173/secure-admin-portal`) when signed out from any normal `USER` account:
+   - Enter your `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+   - Enter the 6-digit Email OTP sent to `ADMIN_EMAIL` (5 failed attempts lock for 15 minutes; sessions auto-expire after 30 minutes of inactivity).
+   - Normal signed-in `USER` accounts opening the private URL see a plain `404` page, and any non-admin request to `/api/admin/*` returns `404`.
+
+### 5. Run the Frontend (Port 5173)
 
 Open a new terminal window:
 
@@ -162,17 +233,21 @@ npm run dev         # Starts app at http://localhost:5173
 
 | Method | Endpoint | Access | Description |
 | :---: | :--- | :---: | :--- |
-| `POST` | `/auth/register` | Public | Register a new `USER` account and set `access_token` cookie |
-| `POST` | `/auth/login` | Public | Verify credentials and issue `httpOnly` `access_token` cookie |
+| `POST` | `/auth/register/request-otp` | Public | Validate signup details and send 6-digit OTP to chosen email or phone |
+| `POST` | `/auth/register` | Public | Verify signup OTP, create `USER` account, and set `access_token` cookie |
+| `POST` | `/auth/login` | Public | Verify credentials and issue `httpOnly` `access_token` cookie (optional 30-day session) |
+| `POST` | `/auth/password/request-otp` | Public | Send password-reset OTP to email or phone (generic response regardless of existence) |
+| `POST` | `/auth/password/verify-otp` | Public | Verify password-reset OTP before changing password |
+| `POST` | `/auth/password/reset` | Public | Consume reset OTP and update password |
+| `POST` | `/auth/verify/request-otp` | Protected | Send account verification OTP to email or E.164 phone |
+| `POST` | `/auth/verify/confirm` | Protected | Verify OTP and mark email or phone verified on account |
 | `POST` | `/auth/logout` | Public | Clear the `access_token` authentication cookie |
 | `GET` | `/auth/me` | Protected | Return the currently authenticated user profile |
 
 <details>
-<summary><strong>Seeded Local Admin Credentials (Development Only)</strong></summary>
+<summary><strong>Seeded Local Admin Setup</strong></summary>
 
-| Role | Email | Password |
-| :--- | :--- | :--- |
-| `ADMIN` | `admin@comparex.com` | `Admin@123` |
+Admin credentials are never hardcoded. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env` and run `npm run seed:admin` inside `backend/`.
 
 </details>
 

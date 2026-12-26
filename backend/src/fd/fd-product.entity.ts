@@ -27,6 +27,9 @@ export class FdProduct {
   @Column({ name: 'interest_rate', type: 'float' })
   interestRate: number;
 
+  @Column({ name: 'slab_label', type: 'varchar', length: 80, nullable: true })
+  slabLabel: string | null;
+
   @Column({ name: 'compounding_per_year', type: 'int', default: 4 })
   compoundingPerYear: number;
 
@@ -38,4 +41,10 @@ export class FdProduct {
 
   @Column({ name: 'last_verified', type: 'timestamp', nullable: true })
   lastVerified: Date | null;
+
+  @Column({ name: 'source_url', type: 'varchar', nullable: true })
+  sourceUrl: string | null;
+
+  @Column({ name: 'expires_at', type: 'timestamp', nullable: true })
+  expiresAt: Date | null;
 }

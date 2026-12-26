@@ -15,16 +15,11 @@ export const ANIME_AVATARS = [
 
 export type AnimeAvatarId = (typeof ANIME_AVATARS)[number]['id'];
 
-export const ROLE_OPTIONS = [
-  { value: 'USER', label: 'Standard User' },
-  { value: 'ADMIN', label: 'Administrator' },
-] as const;
-
 export type OtpChannelType = 'EMAIL' | 'PHONE';
 
 export const OTP_CHANNEL_OPTIONS = [
-  { value: 'EMAIL', label: 'Email (Gmail)' },
-  { value: 'PHONE', label: 'Mobile No.' },
+  { value: 'EMAIL', label: 'Send OTP to Email' },
+  { value: 'PHONE', label: 'Send OTP to Phone' },
 ] as const;
 
 export interface User {
@@ -32,6 +27,8 @@ export interface User {
   name: string;
   email: string;
   phoneNumber?: string | null;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
   role: UserRole;
   createdAt: string;
 }
@@ -41,8 +38,8 @@ export interface RegisterInput {
   email: string;
   phoneNumber: string;
   password: string;
-  emailOtp: string;
-  phoneOtp: string;
+  channel: OtpChannelType;
+  otp: string;
 }
 
 export interface LoginInput {
@@ -51,21 +48,12 @@ export interface LoginInput {
   rememberMe?: boolean;
 }
 
-export interface RequestRegistrationOtpResponse {
-  message: string;
-  maskedEmail: string;
-  maskedPhone: string;
-  expiresInSeconds: number;
-  devEmailOtp?: string;
-  devPhoneOtp?: string;
-}
-
 export interface RequestOtpResponse {
   message: string;
   channel: OtpChannelType;
-  maskedTarget: string;
+  maskedTarget?: string;
   expiresInSeconds: number;
-  devOtp?: string;
+  cooldownSeconds: number;
 }
 
 export interface AuthResponse {

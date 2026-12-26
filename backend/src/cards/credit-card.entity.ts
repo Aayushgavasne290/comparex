@@ -77,6 +77,12 @@ export class CreditCard {
   @Column({ name: 'official_url', type: 'varchar', nullable: true })
   officialUrl: string | null;
 
+  @Column({ type: 'text', nullable: true })
+  conditions: string | null;
+
+  @Column({ name: 'source_url', type: 'varchar', nullable: true })
+  sourceUrl: string | null;
+
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 
@@ -85,4 +91,7 @@ export class CreditCard {
 
   @Column({ name: 'last_verified', type: 'timestamp', nullable: true })
   lastVerified: Date | null;
+
+  @Column({ name: 'expires_at', type: 'timestamp', nullable: true })
+  expiresAt: Date | null;
 }

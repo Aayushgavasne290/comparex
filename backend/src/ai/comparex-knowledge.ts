@@ -154,7 +154,7 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'logout',
     ],
     summary:
-      'CompareX uses HttpOnly JWT cookie authentication. New accounts verify both Email and Mobile 6-digit OTPs during registration (/register), and password resets also verify OTPs (/forgot-password). On /login, checking "Keep me logged in for 30 days" issues a persistent 30-day session cookie.',
+      'CompareX uses HttpOnly JWT cookie authentication. New accounts verify a 6-digit OTP sent to their chosen Email (Gmail) or Mobile (+91 E.164 SMS) during registration (/register), and password resets (/forgot-password) and account verification (/verify-account) also deliver OTPs via Email or SMS. On /login, checking "Keep me logged in for 30 days" issues a persistent 30-day session cookie.',
   },
   {
     id: 'announcements-profile',
@@ -166,13 +166,10 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'notification',
       'avatar',
       'profile',
-      'male',
-      'female',
-      'admin',
       'dismiss',
     ],
     summary:
-      'Active announcements appear as a dismissible top banner (remembered per announcement ID) and inside the Navbar notification bell (which tracks unread items per user ID). You can choose a Male, Female, or Other avatar from the Navbar dropdown, and ADMIN users can create, toggle, edit, or delete announcements on /admin.',
+      'Active announcements appear as a dismissible top banner (remembered per announcement ID) and inside the Navbar notification bell (which tracks unread items per user ID). You can choose an anime avatar after signup or from the Navbar dropdown.',
   },
   {
     id: 'rbi-guidelines',

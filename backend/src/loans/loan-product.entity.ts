@@ -59,4 +59,10 @@ export class LoanProduct {
 
   @Column({ name: 'last_verified', type: 'timestamp', nullable: true })
   lastVerified: Date | null;
+
+  @Column({ name: 'source_url', type: 'varchar', nullable: true })
+  sourceUrl: string | null;
+
+  @Column({ name: 'expires_at', type: 'timestamp', nullable: true })
+  expiresAt: Date | null;
 }

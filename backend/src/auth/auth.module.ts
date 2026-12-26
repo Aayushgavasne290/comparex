@@ -2,17 +2,20 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { OtpCode } from './otp-code.entity';
+import { OtpService } from './otp.service';
 
 @Module({
   imports: [
     UsersModule,
     ConfigModule,
+    NotificationsModule,
     TypeOrmModule.forFeature([OtpCode]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -24,7 +27,7 @@ import { OtpCode } from './otp-code.entity';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, RolesGuard],
-  exports: [AuthService, JwtAuthGuard, RolesGuard, JwtModule],
+  providers: [AuthService, OtpService, JwtAuthGuard, RolesGuard],
+  exports: [AuthService, OtpService, JwtAuthGuard, RolesGuard, JwtModule],
 })
 export class AuthModule {}
