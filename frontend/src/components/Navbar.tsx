@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { CompareToolKey } from '../api/siteConfig';
 import { useAuth } from '../context/AuthContext';
+import { useSiteConfig } from '../context/SiteConfigContext';
 import { extractApiErrorMessage } from '../utils/validation';
 import { Alert } from './ui/Alert';
 import { CompareXLogo } from './ui/CompareXLogo';
@@ -13,22 +15,29 @@ import { AnnouncementBanner } from './AnnouncementBanner';
 import { AvatarPickerDropdown } from './AvatarPickerDropdown';
 import { NotificationBell } from './NotificationBell';
 
-const NAV_ITEMS = [
-  { label: 'Home', path: '/dashboard' },
-  { label: 'Fixed Deposits', path: '/fd-compare' },
-  { label: 'Loans & EMI', path: '/loans' },
-  { label: 'Credit Cards', path: '/cards' },
-  { label: 'AI Assistant', path: '/ai-assistant', badge: 'AI' },
-] as const;
-
 interface NavItemConfig {
   label: string;
   path: string;
   badge?: string;
+  toolKey?: CompareToolKey;
 }
+
+const NAV_ITEMS: readonly NavItemConfig[] = [
+  { label: 'Home', path: '/dashboard' },
+  { label: 'Fixed Deposits', path: '/fd-compare', toolKey: 'FD' },
+  { label: 'Loans & EMI', path: '/loans', toolKey: 'LOANS' },
+  { label: 'Credit Cards', path: '/cards', toolKey: 'CARDS' },
+  {
+    label: 'AI Assistant',
+    path: '/ai-assistant',
+    badge: 'AI',
+    toolKey: 'AI_ASSISTANT',
+  },
+];
 
 export function Navbar() {
   const { user, logout } = useAuth();
+  const { siteConfig } = useSiteConfig();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -58,7 +67,12 @@ export function Navbar() {
     return null;
   }
 
-  const navItems: readonly NavItemConfig[] = NAV_ITEMS;
+  const navItems: readonly NavItemConfig[] = NAV_ITEMS.filter(
+    (item) =>
+      !item.toolKey ||
+      !siteConfig.visibility.tools[item.toolKey] ||
+      siteConfig.visibility.tools[item.toolKey].enabled,
+  );
 
   const isActivePath = (path: string) =>
     path === '/dashboard'

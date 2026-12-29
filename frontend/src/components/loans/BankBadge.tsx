@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getBankInitials, getBankLogoPath } from '../../utils/bankLogos';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface BankBadgeProps {
   bankName: string;
+  logoPath?: string | null;
   size?: 'sm' | 'md' | 'lg';
 }
 
@@ -12,9 +14,13 @@ const SIZE_CLASSES = {
   lg: 'h-12 w-12 rounded-2xl p-2 text-sm',
 } as const;
 
-export function BankBadge({ bankName, size = 'md' }: BankBadgeProps) {
+export function BankBadge({ bankName, logoPath: explicitLogoPath, size = 'md' }: BankBadgeProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const logoPath = getBankLogoPath(bankName);
+  const logoPath = resolveMediaUrl(explicitLogoPath) || getBankLogoPath(bankName);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [explicitLogoPath, bankName]);
 
   return (
     <div

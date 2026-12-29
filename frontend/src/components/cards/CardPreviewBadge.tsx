@@ -1,7 +1,11 @@
+import { useEffect, useState } from 'react';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 import { BankBadge } from '../loans/BankBadge';
 
 interface CardPreviewBadgeProps {
   bankName: string;
+  bankLogoPath?: string | null;
+  cardImageUrl?: string | null;
   cardName: string;
   tierLabel: string;
   theme: string;
@@ -17,18 +21,40 @@ const THEME_GRADIENTS: Record<string, string> = {
 
 export function CardPreviewBadge({
   bankName,
+  bankLogoPath,
+  cardImageUrl,
   cardName,
   tierLabel,
   theme,
 }: CardPreviewBadgeProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const resolvedCardImage = resolveMediaUrl(cardImageUrl);
   const gradient = THEME_GRADIENTS[theme] ?? THEME_GRADIENTS.navy;
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [cardImageUrl]);
+
+  if (resolvedCardImage && !imgFailed) {
+    return (
+      <div className="relative flex h-20 w-32 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm">
+        <img
+          src={resolvedCardImage}
+          alt={cardName}
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      </div>
+    );
+  }
 
   return (
     <div
       className={`relative flex h-20 w-32 shrink-0 flex-col justify-between overflow-hidden rounded-xl bg-gradient-to-br p-2.5 text-white shadow-sm ${gradient}`}
     >
       <div className="flex items-start justify-between gap-1">
-        <BankBadge bankName={bankName} size="sm" />
+        <BankBadge bankName={bankName} logoPath={bankLogoPath} size="sm" />
         <span className="text-[7px] font-semibold uppercase tracking-widest text-white/80">
           {tierLabel}
         </span>

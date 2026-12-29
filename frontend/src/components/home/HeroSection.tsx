@@ -1,4 +1,5 @@
 import { HomeHighlights } from '../../api/home';
+import { useSiteConfig } from '../../context/SiteConfigContext';
 import { HeroDashboardIllustration } from '../illustrations/HeaderIllustrations';
 import { AvatarChoice, UserAvatar } from '../ui/UserAvatar';
 
@@ -66,11 +67,22 @@ export function HeroSection({
   highlights,
   loading,
 }: HeroSectionProps) {
-  const badgeText = formatUpdatedBadge(
-    highlights?.latestVerifiedAt ?? null,
-    loading,
+  const { siteConfig } = useSiteConfig();
+  const customVerifiedText =
+    siteConfig.content.ratesUpdatedLabel?.trim() ||
+    highlights?.lastVerifiedText?.trim() ||
+    null;
+  const badgeText =
+    !loading && customVerifiedText
+      ? customVerifiedText
+      : formatUpdatedBadge(highlights?.latestVerifiedAt ?? null, loading);
+  const isVerified = Boolean(
+    customVerifiedText || highlights?.latestVerifiedAt,
   );
-  const isVerified = Boolean(highlights?.latestVerifiedAt);
+  const heroHeading = siteConfig.content.heroHeading?.trim() || null;
+  const heroSubtext =
+    siteConfig.content.heroSubtext?.trim() ||
+    "Compare today's best financial products and make every rupee work harder for you.";
   const badgeContainerClass = loading
     ? 'border-slate-400/20 bg-slate-500/15 text-slate-200'
     : isVerified
@@ -132,7 +144,7 @@ export function HeroSection({
             />
             <div className="min-w-0 flex-1">
               <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-white sm:text-4xl lg:text-[2.65rem]">
-                Welcome back,
+                {heroHeading || 'Welcome back,'}
                 <span
                   title={userName}
                   className="mt-0.5 block truncate text-[#60a5fa]"
@@ -144,8 +156,7 @@ export function HeroSection({
           </div>
 
           <p className="mt-5 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
-            Compare today&apos;s best financial products and make every rupee
-            work harder for you.
+            {heroSubtext}
           </p>
 
           <div className="mt-5 flex flex-wrap gap-2">
