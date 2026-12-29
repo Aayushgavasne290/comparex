@@ -2,12 +2,15 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
+import { ActivityService } from '../activity/activity.service';
+import { RequestMeta } from '../activity/request-meta';
 import { SERVER_BOOT_ID } from '../auth/auth-session';
 import { OtpChannel, OtpPurpose } from '../auth/otp-code.entity';
 import { OtpService } from '../auth/otp.service';
@@ -22,6 +25,7 @@ import {
 } from './guards/admin.guard';
 
 export const ADMIN_MAX_FAILED_ATTEMPTS = 5;
+export const ADMIN_IP_MAX_ATTEMPTS = 15;
 export const ADMIN_LOCKOUT_MINUTES = 15;
 export const ADMIN_LOCKOUT_MS = ADMIN_LOCKOUT_MINUTES * 60 * 1000;
 
@@ -41,6 +45,8 @@ export interface AdminLoginChallengeResponse {
 
 @Injectable()
 export class AdminAuthService {
+  private readonly ipProbeHits = new Map<string, number[]>();
+
   constructor(
     @InjectRepository(AdminLoginAttempt)
     private readonly attemptRepo: Repository<AdminLoginAttempt>,
@@ -48,15 +54,18 @@ export class AdminAuthService {
     private readonly jwtService: JwtService,
     private readonly otpService: OtpService,
     private readonly auditLogService: AuditLogService,
+    @Optional() private readonly activityService?: ActivityService,
   ) {}
 
   async startLogin(
     dto: AdminLoginDto,
-    ipAddress: string | null = null,
+    ipOrMeta: string | RequestMeta | null = null,
   ): Promise<AdminLoginChallengeResponse> {
+    const meta = this.normalizeMeta(ipOrMeta);
     const email = dto.email.trim().toLowerCase();
-    const attemptKey = this.buildAttemptKey(email, ipAddress);
+    const attemptKey = this.buildAttemptKey(email, meta.ipAddress);
 
+    this.assertIpRateLimit(meta.ipAddress);
     await this.assertNotLocked(attemptKey, email);
 
     const user = await this.usersService.findByEmail(email, true);
@@ -65,8 +74,24 @@ export class AdminAuthService {
         ? await bcrypt.compare(dto.password, user.passwordHash)
         : false;
 
-    if (!user || user.isBlocked || user.role !== UserRole.ADMIN || !passwordMatches) {
-      await this.recordFailure(attemptKey, email, ipAddress, 'PASSWORD');
+    if (
+      !user ||
+      user.isBlocked ||
+      user.role !== UserRole.ADMIN ||
+      !passwordMatches
+    ) {
+      await this.activityService?.recordAuthEvent({
+        userId: user?.id ?? null,
+        email,
+        eventType: 'ADMIN_LOGIN',
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        success: false,
+        failureReason: user?.isBlocked
+          ? 'Account suspended'
+          : 'Invalid admin credentials',
+      });
+      await this.recordFailure(attemptKey, email, meta.ipAddress, 'PASSWORD');
       throw new UnauthorizedException('Invalid admin credentials.');
     }
 
@@ -75,7 +100,7 @@ export class AdminAuthService {
       purpose: OtpPurpose.ADMIN_LOGIN,
       channel: OtpChannel.EMAIL,
       target: user.email,
-      requestIp: ipAddress,
+      requestIp: meta.ipAddress,
     });
 
     const challengeToken = await this.jwtService.signAsync(
@@ -98,10 +123,12 @@ export class AdminAuthService {
 
   async resendOtp(
     challengeToken: string,
-    ipAddress: string | null = null,
+    ipOrMeta: string | RequestMeta | null = null,
   ): Promise<AdminLoginChallengeResponse> {
+    const meta = this.normalizeMeta(ipOrMeta);
+    this.assertIpRateLimit(meta.ipAddress);
     const user = await this.resolveChallengeUser(challengeToken);
-    const attemptKey = this.buildAttemptKey(user.email, ipAddress);
+    const attemptKey = this.buildAttemptKey(user.email, meta.ipAddress);
     await this.assertNotLocked(attemptKey, user.email);
 
     const summary = await this.otpService.issueAndSendOtp({
@@ -109,7 +136,7 @@ export class AdminAuthService {
       purpose: OtpPurpose.ADMIN_LOGIN,
       channel: OtpChannel.EMAIL,
       target: user.email,
-      requestIp: ipAddress,
+      requestIp: meta.ipAddress,
     });
 
     const nextChallengeToken = await this.jwtService.signAsync(
@@ -132,10 +159,12 @@ export class AdminAuthService {
 
   async verifyOtp(
     dto: AdminVerifyOtpDto,
-    ipAddress: string | null = null,
+    ipOrMeta: string | RequestMeta | null = null,
   ): Promise<{ admin: SafeUser; accessToken: string }> {
+    const meta = this.normalizeMeta(ipOrMeta);
+    this.assertIpRateLimit(meta.ipAddress);
     const user = await this.resolveChallengeUser(dto.challengeToken);
-    const attemptKey = this.buildAttemptKey(user.email, ipAddress);
+    const attemptKey = this.buildAttemptKey(user.email, meta.ipAddress);
 
     await this.assertNotLocked(attemptKey, user.email);
 
@@ -147,17 +176,28 @@ export class AdminAuthService {
         consume: true,
       });
     } catch (error) {
-      await this.recordFailure(attemptKey, user.email, ipAddress, 'OTP');
+      await this.activityService?.recordAuthEvent({
+        userId: user.id,
+        email: user.email,
+        eventType: 'ADMIN_LOGIN',
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        success: false,
+        failureReason: 'Invalid or expired admin OTP',
+      });
+      await this.recordFailure(attemptKey, user.email, meta.ipAddress, 'OTP');
       throw error;
     }
 
     await this.resetFailures(attemptKey);
+    await this.usersService.recordLoginSuccess?.(user.id);
 
     const accessToken = await this.jwtService.signAsync(
       {
         sub: user.id,
         sessionType: 'ADMIN',
         bootId: SERVER_BOOT_ID,
+        sv: user.sessionVersion ?? 1,
       } satisfies AdminJwtPayload,
       { expiresIn: ADMIN_IDLE_JWT_EXPIRY },
     );
@@ -169,13 +209,45 @@ export class AdminAuthService {
       entityType: 'admin_session',
       entityId: user.id,
       summary: 'Admin signed in with password and Email OTP.',
-      ipAddress,
+      ipAddress: meta.ipAddress,
+    });
+
+    await this.activityService?.recordAuthEvent({
+      userId: user.id,
+      email: user.email,
+      eventType: 'ADMIN_LOGIN',
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      success: true,
     });
 
     return {
       admin: this.usersService.toSafeUser(user),
       accessToken,
     };
+  }
+
+  private normalizeMeta(ipOrMeta: string | RequestMeta | null): RequestMeta {
+    if (ipOrMeta && typeof ipOrMeta === 'object') {
+      return ipOrMeta;
+    }
+    return { ipAddress: ipOrMeta, userAgent: null };
+  }
+
+  private assertIpRateLimit(ipAddress: string | null): void {
+    if (!ipAddress) return;
+    const now = Date.now();
+    const recent = (this.ipProbeHits.get(ipAddress) ?? []).filter(
+      (ts) => now - ts < ADMIN_LOCKOUT_MS,
+    );
+    if (recent.length >= ADMIN_IP_MAX_ATTEMPTS) {
+      throw new HttpException(
+        `Too many admin authentication attempts from this IP. Try again in ${ADMIN_LOCKOUT_MINUTES} minutes.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    recent.push(now);
+    this.ipProbeHits.set(ipAddress, recent);
   }
 
   private async resolveChallengeUser(challengeToken: string): Promise<User> {

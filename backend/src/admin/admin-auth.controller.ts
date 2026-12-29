@@ -4,15 +4,23 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Optional,
   Post,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import { Request, Response } from 'express';
+import { ActivityService } from '../activity/activity.service';
+import {
+  extractRequestMeta,
+  tryExtractUserId,
+} from '../activity/request-meta';
 import { getBaseCookieOptions } from '../auth/auth-session';
 import { SafeUser } from '../users/user.entity';
+import { UsersService } from '../users/users.service';
 import {
   AdminAuthService,
   AdminLoginChallengeResponse,
@@ -34,6 +42,9 @@ export class AdminAuthController {
   constructor(
     private readonly adminAuthService: AdminAuthService,
     private readonly configService: ConfigService,
+    @Optional() private readonly jwtService?: JwtService,
+    @Optional() private readonly usersService?: UsersService,
+    @Optional() private readonly activityService?: ActivityService,
   ) {}
 
   @Post('login')
@@ -42,7 +53,7 @@ export class AdminAuthController {
     @Body() dto: AdminLoginDto,
     @Req() req: Request,
   ): Promise<AdminLoginChallengeResponse> {
-    return this.adminAuthService.startLogin(dto, this.extractIp(req));
+    return this.adminAuthService.startLogin(dto, extractRequestMeta(req));
   }
 
   @Post('resend-otp')
@@ -53,7 +64,7 @@ export class AdminAuthController {
   ): Promise<AdminLoginChallengeResponse> {
     return this.adminAuthService.resendOtp(
       dto.challengeToken,
-      this.extractIp(req),
+      extractRequestMeta(req),
     );
   }
 
@@ -66,7 +77,7 @@ export class AdminAuthController {
   ): Promise<{ admin: SafeUser }> {
     const { admin, accessToken } = await this.adminAuthService.verifyOtp(
       dto,
-      this.extractIp(req),
+      extractRequestMeta(req),
     );
     res.cookie(
       ADMIN_ACCESS_TOKEN_COOKIE,
@@ -84,22 +95,35 @@ export class AdminAuthController {
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  logout(@Res({ passthrough: true }) res: Response): { message: string } {
+  async logout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ message: string }> {
+    const adminId = await tryExtractUserId(
+      req,
+      this.jwtService,
+      ADMIN_ACCESS_TOKEN_COOKIE,
+    );
+    const adminUser =
+      adminId && this.usersService
+        ? await this.usersService.findById(adminId)
+        : null;
+    const meta = extractRequestMeta(req);
+
+    if (adminUser || adminId) {
+      await this.activityService?.recordLogout({
+        userId: adminUser?.id ?? adminId,
+        email: adminUser?.email ?? null,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      });
+    }
+
     res.clearCookie(
       ADMIN_ACCESS_TOKEN_COOKIE,
       getBaseCookieOptions(this.isProduction()),
     );
     return { message: 'Admin signed out.' };
-  }
-
-  private extractIp(req: Request): string | null {
-    const forwarded = req.headers['x-forwarded-for'];
-    const raw = Array.isArray(forwarded)
-      ? forwarded[0]
-      : typeof forwarded === 'string'
-        ? forwarded.split(',')[0]
-        : req.ip;
-    return raw ? raw.trim().slice(0, 64) : null;
   }
 
   private isProduction(): boolean {
