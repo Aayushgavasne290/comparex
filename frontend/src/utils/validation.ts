@@ -2,12 +2,46 @@ import axios from 'axios';
 import { ApiErrorData, OtpChannelType } from '../types/auth';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const E164_PHONE_REGEX = /^\+[1-9]\d{9,14}$/;
+const INDIAN_E164_PHONE_REGEX = /^\+91[1-9]\d{9}$/;
 const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[A-Za-z])(?=.*\d).+$/;
 const OTP_REGEX = /^\d{6}$/;
 
+/**
+ * Extracts up to 10 national Indian mobile digits for inputs paired with a permanent +91 prefix.
+ */
+export function extractIndianPhoneDigits(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length >= 12 && digits.startsWith('91')) {
+    return digits.slice(2, 12);
+  }
+  if (digits.length === 11 && digits.startsWith('0')) {
+    return digits.slice(1, 11);
+  }
+  return digits.slice(0, 10);
+}
+
+/**
+ * Always normalizes Indian 10-digit numbers or +91 numbers to E.164 format (+91XXXXXXXXXX).
+ */
 export function normalizePhoneInput(phone: string): string {
-  return phone.replace(/[\s()-]/g, '').trim();
+  const cleaned = phone.replace(/[\s()-]/g, '').trim();
+  if (!cleaned) {
+    return '';
+  }
+  if (/^\+91\d{10}$/.test(cleaned)) {
+    return cleaned;
+  }
+  if (/^91\d{10}$/.test(cleaned)) {
+    return `+${cleaned}`;
+  }
+  if (/^0\d{10}$/.test(cleaned)) {
+    return `+91${cleaned.slice(1)}`;
+  }
+  if (/^\d{10}$/.test(cleaned)) {
+    return `+91${cleaned}`;
+  }
+  const digits = extractIndianPhoneDigits(cleaned);
+  return digits.length === 10 ? `+91${digits}` : cleaned;
 }
 
 export function validateName(name: string): string | null {
@@ -36,12 +70,12 @@ export function validatePhoneNumber(
   phone: string,
   required = true,
 ): string | null {
-  const cleaned = normalizePhoneInput(phone);
-  if (!cleaned) {
+  const normalized = normalizePhoneInput(phone);
+  if (!normalized) {
     return required ? 'Mobile number is required' : null;
   }
-  if (!E164_PHONE_REGEX.test(cleaned)) {
-    return 'Enter mobile number in E.164 format (e.g. +919876543210)';
+  if (!INDIAN_E164_PHONE_REGEX.test(normalized)) {
+    return 'Enter a valid 10-digit mobile number (with +91)';
   }
   return null;
 }
@@ -97,6 +131,9 @@ export function extractApiErrorMessage(
     if (typeof message === 'string' && message.trim().length > 0) {
       return message;
     }
+  }
+  if (err instanceof Error && err.message.trim().length > 0) {
+    return err.message;
   }
   return fallback;
 }
