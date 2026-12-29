@@ -16,6 +16,8 @@ export interface CardMatchItem {
   id: string;
   bankId: string;
   bankName: string;
+  bankLogoPath: string | null;
+  cardImageUrl: string | null;
   cardName: string;
   tierLabel: string;
   cardTheme: string;
@@ -120,6 +122,8 @@ export class CardsService {
         id: row.id,
         bankId: row.bank.id,
         bankName: row.bank.name,
+        bankLogoPath: row.bank.logoPath ?? null,
+        cardImageUrl: row.cardImageUrl ?? null,
         cardName: row.cardName,
         tierLabel: row.tierLabel,
         cardTheme: row.cardTheme,
