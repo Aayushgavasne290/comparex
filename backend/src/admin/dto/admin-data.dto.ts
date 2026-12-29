@@ -1,5 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsInt,
@@ -13,6 +15,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import { trimValue } from '../../auth/dto/transforms';
 import { BankInstitutionType } from '../../banks/bank.entity';
@@ -21,6 +24,7 @@ import { LoanType } from '../../loans/loan-product.entity';
 import { UserRole } from '../../users/user.entity';
 
 const HTTP_URL_REGEX = /^https?:\/\/[^\s<>"]+$/i;
+const MEDIA_PATH_OR_URL_REGEX = /^(https?:\/\/[^\s<>"]+|\/[a-zA-Z0-9/_.-]+\.(png|jpg|jpeg|webp|svg))$/i;
 
 const nullableTrimValue = ({ value }: { value: unknown }): unknown => {
   if (typeof value !== 'string') return value;
@@ -47,6 +51,22 @@ export class AdminUsersQueryDto {
   status?: string;
 
   @IsOptional()
+  @IsString()
+  sortBy?:
+    | 'createdAt'
+    | 'lastLogin'
+    | 'lastSeen'
+    | 'totalLogins'
+    | 'name'
+    | 'email'
+    | 'role'
+    | 'isBlocked';
+
+  @IsOptional()
+  @IsString()
+  sortDir?: 'ASC' | 'DESC';
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -58,6 +78,50 @@ export class AdminUsersQueryDto {
   @Min(1)
   @Max(100)
   limit?: number = 20;
+}
+
+export class LoginActivityQueryDto {
+  @IsOptional()
+  @Transform(trimValue)
+  @IsString()
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  dateFrom?: string;
+
+  @IsOptional()
+  @IsString()
+  dateTo?: string;
+
+  @IsOptional()
+  @IsString()
+  eventType?: string;
+
+  @IsOptional()
+  @IsString()
+  status?: string;
+
+  @IsOptional()
+  @IsString()
+  sortBy?: 'loginTime' | 'email' | 'eventType' | 'success';
+
+  @IsOptional()
+  @IsString()
+  sortDir?: 'ASC' | 'DESC';
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 25;
 }
 
 export class UpdateUserBlockDto {
@@ -96,9 +160,12 @@ export class SaveBankDto {
   ratingLabel?: string | null;
 
   @IsOptional()
-  @Transform(trimValue)
+  @Transform(nullableTrimValue)
   @IsString()
   @MaxLength(255)
+  @Matches(MEDIA_PATH_OR_URL_REGEX, {
+    message: 'logoPath must be an http(s) URL or a valid /uploads or /logos image path',
+  })
   logoPath?: string | null;
 
   @IsOptional()
@@ -391,6 +458,15 @@ export class SaveCreditCardDto {
   @IsOptional()
   @Transform(nullableTrimValue)
   @IsString()
+  @MaxLength(255)
+  @Matches(MEDIA_PATH_OR_URL_REGEX, {
+    message: 'cardImageUrl must be an http(s) URL or valid uploaded image path',
+  })
+  cardImageUrl?: string | null;
+
+  @IsOptional()
+  @Transform(nullableTrimValue)
+  @IsString()
   @MaxLength(600)
   conditions?: string | null;
 
@@ -413,4 +489,152 @@ export class SaveCreditCardDto {
   @IsOptional()
   @IsString()
   expiresAt?: string | null;
+}
+
+export class UpdateHomeVerifiedTextDto {
+  @IsOptional()
+  @Transform(nullableTrimValue)
+  @IsString()
+  @MaxLength(120, {
+    message: 'Home verified text cannot exceed 120 characters.',
+  })
+  verifiedText?: string | null;
+}
+
+export class BulkUpdateBankRatesDto {
+  @IsUUID('4', { message: 'Valid bankId is required' })
+  bankId: string;
+
+  @IsString()
+  @Matches(/^(FD|LOAN)$/, { message: 'productType must be FD or LOAN' })
+  productType: 'FD' | 'LOAN';
+
+  @IsOptional()
+  @Transform(nullableTrimValue)
+  @IsString()
+  categoryOrLoanType?: string | null;
+
+  @IsString()
+  @Matches(/^(DELTA|SET)$/, { message: 'mode must be DELTA or SET' })
+  mode: 'DELTA' | 'SET';
+
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-100)
+  @Max(100)
+  value: number;
+
+  @IsOptional()
+  @IsString()
+  lastVerified?: string | null;
+
+  @IsOptional()
+  @Transform(nullableTrimValue)
+  @IsString()
+  @Matches(HTTP_URL_REGEX, {
+    message: 'sourceUrl must start with http:// or https://',
+  })
+  sourceUrl?: string | null;
+}
+
+export class RateCsvImportDto {
+  @IsString()
+  @Matches(/^(FD|LOAN)$/, { message: 'target must be FD or LOAN' })
+  target: 'FD' | 'LOAN';
+
+  @IsString()
+  @IsNotEmpty({ message: 'CSV content is required' })
+  @MaxLength(500000, { message: 'CSV payload cannot exceed 500 KB' })
+  csvText: string;
+}
+
+export class SiteFaqItemDto {
+  @Transform(trimValue)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  question: string;
+
+  @Transform(trimValue)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(800)
+  answer: string;
+}
+
+export class UpdateSiteContentDto {
+  @IsOptional()
+  @Transform(nullableTrimValue)
+  @IsString()
+  @MaxLength(120)
+  heroHeading?: string | null;
+
+  @IsOptional()
+  @Transform(nullableTrimValue)
+  @IsString()
+  @MaxLength(300)
+  heroSubtext?: string | null;
+
+  @IsOptional()
+  @Transform(nullableTrimValue)
+  @IsString()
+  @MaxLength(120)
+  ratesUpdatedLabel?: string | null;
+
+  @IsOptional()
+  @Transform(nullableTrimValue)
+  @IsString()
+  @MaxLength(300)
+  footerDisclaimer?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => SiteFaqItemDto)
+  faqs?: SiteFaqItemDto[];
+}
+
+export class ToolVisibilityDto {
+  @IsBoolean()
+  enabled: boolean;
+
+  @Transform(trimValue)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(240)
+  message: string;
+}
+
+export class ToolsVisibilityMapDto {
+  @ValidateNested()
+  @Type(() => ToolVisibilityDto)
+  FD: ToolVisibilityDto;
+
+  @ValidateNested()
+  @Type(() => ToolVisibilityDto)
+  LOANS: ToolVisibilityDto;
+
+  @ValidateNested()
+  @Type(() => ToolVisibilityDto)
+  CARDS: ToolVisibilityDto;
+
+  @ValidateNested()
+  @Type(() => ToolVisibilityDto)
+  AI_ASSISTANT: ToolVisibilityDto;
+}
+
+export class UpdateSiteVisibilityDto {
+  @IsBoolean()
+  maintenanceMode: boolean;
+
+  @Transform(trimValue)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(240)
+  maintenanceMessage: string;
+
+  @ValidateNested()
+  @Type(() => ToolsVisibilityMapDto)
+  tools: ToolsVisibilityMapDto;
 }
