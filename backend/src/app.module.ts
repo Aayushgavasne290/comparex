@@ -1,6 +1,10 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ActivityModule } from './activity/activity.module';
+import { ComparisonActivity } from './activity/comparison-activity.entity';
+import { LoginActivity } from './activity/login-activity.entity';
+import { SiteSetting } from './home/site-setting.entity';
 import { AiModule } from './ai/ai.module';
 import { AdminLoginAttempt } from './admin/admin-login-attempt.entity';
 import { AdminModule } from './admin/admin.module';
@@ -15,6 +19,7 @@ import { CreditCard } from './cards/credit-card.entity';
 import { FdProduct } from './fd/fd-product.entity';
 import { FdModule } from './fd/fd.module';
 import { HomeModule } from './home/home.module';
+import { SiteAvailabilityMiddleware } from './home/site-availability.middleware';
 import { LoanProduct } from './loans/loan-product.entity';
 import { LoansModule } from './loans/loans.module';
 import { User } from './users/user.entity';
@@ -48,11 +53,15 @@ import { UsersModule } from './users/users.module';
           Announcement,
           AuditLog,
           AdminLoginAttempt,
+          LoginActivity,
+          ComparisonActivity,
+          SiteSetting,
         ],
         synchronize: configService.get<string>('NODE_ENV') !== 'production',
       }),
     }),
 
+    ActivityModule,
     UsersModule,
     AuthModule,
     AdminModule,
@@ -64,4 +73,10 @@ import { UsersModule } from './users/users.module';
     AiModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer
+      .apply(SiteAvailabilityMiddleware)
+      .forRoutes('fd', 'loans', 'cards', 'ai');
+  }
+}
