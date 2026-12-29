@@ -64,6 +64,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Periodic presence ping so admin "Online now" stays live while user is active.
+  useEffect(() => {
+    if (!user) return;
+    const interval = window.setInterval(() => {
+      void refreshUser();
+    }, 2 * 60 * 1000);
+    return () => window.clearInterval(interval);
+  }, [user, refreshUser]);
+
   const login = useCallback(async (data: LoginInput): Promise<User> => {
     const response = await api.post<AuthResponse>('/auth/login', data);
     setUser(response.data.user);

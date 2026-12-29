@@ -16,6 +16,7 @@ export const ANIME_AVATARS = [
 export type AnimeAvatarId = (typeof ANIME_AVATARS)[number]['id'];
 
 export type OtpChannelType = 'EMAIL' | 'PHONE';
+export type OtpDeliveryMode = 'EMAIL' | 'FIREBASE';
 
 export const OTP_CHANNEL_OPTIONS = [
   { value: 'EMAIL', label: 'Send OTP to Email' },
@@ -39,7 +40,8 @@ export interface RegisterInput {
   phoneNumber: string;
   password: string;
   channel: OtpChannelType;
-  otp: string;
+  otp?: string;
+  firebaseIdToken?: string;
 }
 
 export interface LoginInput {
@@ -51,6 +53,7 @@ export interface LoginInput {
 export interface RequestOtpResponse {
   message: string;
   channel: OtpChannelType;
+  deliveryMode?: OtpDeliveryMode;
   maskedTarget?: string;
   expiresInSeconds: number;
   cooldownSeconds: number;

@@ -1,10 +1,15 @@
 import { FormEvent, useEffect, useState } from 'react';
+import type { ConfirmationResult } from 'firebase/auth';
 import api from '../../api/axios';
 import {
   OTP_CHANNEL_OPTIONS,
   OtpChannelType,
   RequestOtpResponse,
 } from '../../types/auth';
+import {
+  isFirebasePhoneConfigured,
+  sendFirebasePhoneOtp,
+} from '../../utils/firebasePhoneAuth';
 import {
   extractApiErrorMessage,
   normalizePhoneInput,
@@ -15,6 +20,7 @@ import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { OtpInput } from '../ui/OtpInput';
+import { PhoneInput } from '../ui/PhoneInput';
 import { SegmentedControl } from '../ui/SegmentedControl';
 
 function formatCountdown(totalSeconds: number): string {
@@ -31,6 +37,7 @@ interface OtpRequestFormProps {
     result: RequestOtpResponse,
     normalizedIdentifier: string,
     channel: OtpChannelType,
+    firebaseConfirmation?: ConfirmationResult | null,
   ) => void;
 }
 
@@ -70,13 +77,35 @@ export function OtpRequestForm({
         ? identifier.trim().toLowerCase()
         : normalizePhoneInput(identifier);
 
+    if (channel === 'PHONE' && !isFirebasePhoneConfigured()) {
+      setServerError(
+        'Firebase Phone Authentication is not configured in frontend/.env. Add your VITE_FIREBASE_* keys or use Send OTP to Email.',
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const response = await api.post<RequestOtpResponse>(
         '/auth/password/request-otp',
         { identifier: normalized, channel },
       );
-      onSent(response.data, normalized, channel);
+
+      if (response.data.deliveryMode === 'FIREBASE' || channel === 'PHONE') {
+        const confirmation = await sendFirebasePhoneOtp(normalized);
+        onSent(
+          {
+            ...response.data,
+            message:
+              'A 6-digit SMS OTP has been sent via Firebase. It expires in 5 minutes.',
+          },
+          normalized,
+          channel,
+          confirmation,
+        );
+      } else {
+        onSent(response.data, normalized, channel, null);
+      }
     } catch (err) {
       setServerError(
         extractApiErrorMessage(err, 'Unable to send OTP. Please try again.'),
@@ -97,29 +126,36 @@ export function OtpRequestForm({
         onChange={handleChannelChange}
       />
 
-      <Input
-        id="reset-otp-identifier"
-        label={
-          channel === 'EMAIL'
-            ? 'Registered email address (Gmail)'
-            : 'Registered mobile number (+91XXXXXXXXXX)'
-        }
-        type={channel === 'EMAIL' ? 'email' : 'tel'}
-        autoComplete={channel === 'EMAIL' ? 'email' : 'tel'}
-        accent="blue"
-        value={identifier}
-        error={fieldError}
-        hint={
-          channel === 'PHONE'
-            ? 'Include country code in E.164 format, e.g. +919876543210.'
-            : undefined
-        }
-        placeholder={channel === 'EMAIL' ? 'you@gmail.com' : '+919876543210'}
-        onChange={(e) => {
-          setIdentifier(e.target.value);
-          if (fieldError) setFieldError(undefined);
-        }}
-      />
+      {channel === 'EMAIL' ? (
+        <Input
+          id="reset-otp-identifier"
+          label="Registered email address (Gmail)"
+          type="email"
+          autoComplete="email"
+          accent="blue"
+          value={identifier}
+          error={fieldError}
+          placeholder="you@gmail.com"
+          onChange={(e) => {
+            setIdentifier(e.target.value);
+            if (fieldError) setFieldError(undefined);
+          }}
+        />
+      ) : (
+        <PhoneInput
+          id="reset-otp-identifier"
+          label="Registered mobile number"
+          accent="blue"
+          value={identifier}
+          error={fieldError}
+          hint="Enter your 10-digit mobile number (+91 is fixed)."
+          placeholder="9876543210"
+          onValueChange={(nextDigits) => {
+            setIdentifier(nextDigits);
+            if (fieldError) setFieldError(undefined);
+          }}
+        />
+      )}
 
       <Button
         type="submit"
@@ -323,6 +359,7 @@ interface OtpVerifyFormProps {
   submitLabel: string;
   loadingText: string;
   onResent: (nextResponse: RequestOtpResponse) => void;
+  onFirebaseConfirmationChange?: (nextConfirmation: ConfirmationResult | null) => void;
   onChangeTarget: () => void;
   onVerify: (otp: string) => Promise<void>;
 }
@@ -337,6 +374,7 @@ export function OtpVerifyForm({
   submitLabel,
   loadingText,
   onResent,
+  onFirebaseConfirmationChange,
   onChangeTarget,
   onVerify,
 }: OtpVerifyFormProps) {
@@ -353,10 +391,25 @@ export function OtpVerifyForm({
       onVerify={onVerify}
       onResent={onResent}
       onResend={async () => {
+        if (channel === 'PHONE' && !isFirebasePhoneConfigured()) {
+          throw new Error(
+            'Firebase Phone Authentication is not configured in frontend/.env.',
+          );
+        }
         const response = await api.post<RequestOtpResponse>(
           '/auth/password/request-otp',
           { identifier, channel },
         );
+        if (response.data.deliveryMode === 'FIREBASE' || channel === 'PHONE') {
+          const confirmation = await sendFirebasePhoneOtp(identifier);
+          onFirebaseConfirmationChange?.(confirmation);
+          return {
+            ...response.data,
+            message:
+              'A fresh 6-digit SMS OTP has been sent via Firebase. It expires in 5 minutes.',
+          };
+        }
+        onFirebaseConfirmationChange?.(null);
         return response.data;
       }}
     />
