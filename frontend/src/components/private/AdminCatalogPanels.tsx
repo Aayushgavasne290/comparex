@@ -12,15 +12,26 @@ import {
   downloadAdminCsv,
   FdCategoryType,
   LoanTypeValue,
+  restoreAdminBank,
+  restoreAdminCard,
+  restoreAdminFdProduct,
+  restoreAdminLoanProduct,
   saveAdminBank,
   saveAdminCard,
   saveAdminFdProduct,
   saveAdminLoanProduct,
+  uploadAdminImage,
 } from '../../api/admin';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 import { extractApiErrorMessage } from '../../utils/validation';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
+import {
+  BulkRateUpdateModal,
+  CsvRateImportModal,
+} from './AdminBulkImportModals';
+import { AdminDataTable, DataTableColumn } from './AdminDataTable';
 
 function toDateInputValue(iso: string | null): string {
   if (!iso) return '';
@@ -36,6 +47,10 @@ function formatDateCell(iso: string | null): string {
     : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+function isExpired(expiresAt: string | null): boolean {
+  return Boolean(expiresAt && new Date(expiresAt) <= new Date());
+}
+
 interface CatalogProps {
   banks: AdminBankRecord[];
   fdProducts: AdminFdRecord[];
@@ -49,7 +64,12 @@ export function AdminBanksPanel({
   onRefresh,
 }: Pick<CatalogProps, 'banks' | 'onRefresh'>) {
   const [editing, setEditing] = useState<Partial<AdminBankRecord> | null>(null);
+  const [confirmToggle, setConfirmToggle] = useState<{
+    item: AdminBankRecord;
+    restore: boolean;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSave = async (e: FormEvent) => {
@@ -81,17 +101,140 @@ export function AdminBanksPanel({
     }
   };
 
-  return (
-    <Card className="p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+  const columns: DataTableColumn<AdminBankRecord>[] = [
+    {
+      key: 'name',
+      label: 'Bank',
+      sortValue: (b) => b.name,
+      cellClassName: 'py-2.5 pr-3',
+      render: (b) => (
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Banks &amp; NBFCs ({banks.length})</h2>
-          <p className="text-xs text-slate-500">Manage partner banks, official links, and verification dates.</p>
+          <p className="font-semibold text-slate-900">{b.name}</p>
+          {b.sourceUrl && (
+            <p className="max-w-[220px] truncate text-[11px] text-slate-400">
+              {b.sourceUrl}
+            </p>
+          )}
         </div>
-        <div className="flex gap-2">
-          <Button type="button" variant="secondary" onClick={() => downloadAdminCsv('banks')} className="rounded-xl px-3.5 py-2 text-xs">
-            Export CSV
-          </Button>
+      ),
+    },
+    {
+      key: 'institutionType',
+      label: 'Type',
+      sortValue: (b) => b.institutionType,
+      cellClassName: 'px-3 py-2.5 text-slate-700',
+      render: (b) => b.institutionType,
+    },
+    {
+      key: 'ratingLabel',
+      label: 'Rating',
+      sortValue: (b) => b.ratingLabel ?? '',
+      cellClassName: 'px-3 py-2.5 text-slate-600',
+      render: (b) => b.ratingLabel || '—',
+    },
+    {
+      key: 'isActive',
+      label: 'Status',
+      sortValue: (b) => b.isActive,
+      render: (b) => (
+        <span
+          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+            b.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+          }`}
+        >
+          {b.isActive ? 'Active' : 'Inactive'}
+        </span>
+      ),
+    },
+    {
+      key: 'lastUpdated',
+      label: 'Last Updated',
+      sortValue: (b) => b.lastUpdated,
+      cellClassName: 'px-3 py-2.5 text-slate-500 whitespace-nowrap',
+      render: (b) => formatDateCell(b.lastUpdated),
+    },
+    {
+      key: 'lastVerified',
+      label: 'Last Verified',
+      sortValue: (b) => b.lastVerified ?? '',
+      cellClassName: 'px-3 py-2.5 text-slate-500 whitespace-nowrap',
+      render: (b) => formatDateCell(b.lastVerified),
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      headerClassName: 'py-2.5 pl-3 text-right font-semibold',
+      cellClassName: 'py-2.5 pl-3 text-right',
+      render: (b) => (
+        <div className="flex justify-end gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setEditing({ ...b, lastVerified: toDateInputValue(b.lastVerified) });
+            }}
+            className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            Edit
+          </button>
+          {b.isActive ? (
+            <button
+              type="button"
+              onClick={() => setConfirmToggle({ item: b, restore: false })}
+              className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+            >
+              Deactivate
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmToggle({ item: b, restore: true })}
+              className="rounded-lg border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+            >
+              Restore
+            </button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <AdminDataTable
+        title="Banks & NBFCs (banks)"
+        subtitle="Manage partner banks, official links, and verification dates."
+        rows={banks}
+        rowKey={(b) => b.id}
+        columns={columns}
+        minWidthClass="min-w-[780px]"
+        searchPlaceholder="Search bank name, type, or rating..."
+        searchText={(b) => `${b.name} ${b.shortName ?? ''} ${b.institutionType} ${b.ratingLabel ?? ''}`}
+        filters={[
+          {
+            id: 'institutionType',
+            label: 'Type',
+            options: [
+              { value: 'PUBLIC_BANK', label: 'PUBLIC_BANK' },
+              { value: 'PRIVATE_BANK', label: 'PRIVATE_BANK' },
+              { value: 'NBFC', label: 'NBFC' },
+            ],
+            matches: (b, val) => b.institutionType === val,
+          },
+          {
+            id: 'status',
+            label: 'Status',
+            options: [
+              { value: 'ACTIVE', label: 'Active' },
+              { value: 'INACTIVE', label: 'Inactive' },
+            ],
+            matches: (b, val) => (val === 'ACTIVE' ? b.isActive : !b.isActive),
+          },
+        ]}
+        defaultSortKey="name"
+        defaultSortDir="ASC"
+        onExportCsv={() => downloadAdminCsv('banks')}
+        headerActions={
           <Button
             type="button"
             variant="brand"
@@ -103,71 +246,9 @@ export function AdminBanksPanel({
           >
             + Add Bank
           </Button>
-        </div>
-      </div>
-
-      {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
-
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-2.5 pr-3 font-semibold">Bank</th>
-              <th className="px-3 py-2.5 font-semibold">Type</th>
-              <th className="px-3 py-2.5 font-semibold">Rating</th>
-              <th className="px-3 py-2.5 font-semibold">Status</th>
-              <th className="px-3 py-2.5 font-semibold">Last Updated</th>
-              <th className="px-3 py-2.5 font-semibold">Last Verified</th>
-              <th className="py-2.5 pl-3 text-right font-semibold">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {banks.map((b) => (
-              <tr key={b.id} className="hover:bg-slate-50/70">
-                <td className="py-2.5 pr-3">
-                  <p className="font-semibold text-slate-900">{b.name}</p>
-                  {b.sourceUrl && <p className="max-w-[200px] truncate text-[11px] text-slate-400">{b.sourceUrl}</p>}
-                </td>
-                <td className="px-3 py-2.5 text-slate-700">{b.institutionType}</td>
-                <td className="px-3 py-2.5 text-slate-600">{b.ratingLabel || '—'}</td>
-                <td className="px-3 py-2.5">
-                  <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${b.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-                    {b.isActive ? 'Active' : 'Inactive'}
-                  </span>
-                </td>
-                <td className="px-3 py-2.5 text-slate-500">{formatDateCell(b.lastUpdated)}</td>
-                <td className="px-3 py-2.5 text-slate-500">{formatDateCell(b.lastVerified)}</td>
-                <td className="py-2.5 pl-3 text-right">
-                  <div className="flex justify-end gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setError(null);
-                        setEditing({ ...b, lastVerified: toDateInputValue(b.lastVerified) });
-                      }}
-                      className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-                    >
-                      Edit
-                    </button>
-                    {b.isActive && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await deactivateAdminBank(b.id);
-                          await onRefresh();
-                        }}
-                        className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
-                      >
-                        Deactivate
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        }
+        afterHeader={error ? <div className="mt-3"><Alert variant="error">{error}</Alert></div> : undefined}
+      />
 
       {editing && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
@@ -204,6 +285,47 @@ export function AdminBanksPanel({
                 <span className="font-semibold text-slate-700">Source URL</span>
                 <input type="url" value={editing.sourceUrl ?? ''} onChange={(e) => setEditing({ ...editing, sourceUrl: e.target.value })} placeholder="https://..." className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
               </label>
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
+                <span className="block font-semibold text-slate-700">
+                  Bank Logo (PNG, JPG, WebP · max 2 MB)
+                </span>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  {editing.logoPath && (
+                    <img
+                      src={resolveMediaUrl(editing.logoPath) || editing.logoPath}
+                      alt="Bank logo preview"
+                      className="h-10 w-10 rounded-lg border border-slate-200 bg-white object-contain p-1"
+                    />
+                  )}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={uploadingLogo}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setError(null);
+                      setUploadingLogo(true);
+                      try {
+                        const res = await uploadAdminImage(file);
+                        setEditing((prev) => (prev ? { ...prev, logoPath: res.url } : prev));
+                      } catch (err) {
+                        setError(extractApiErrorMessage(err, 'Logo upload failed.'));
+                      } finally {
+                        setUploadingLogo(false);
+                      }
+                    }}
+                    className="flex-1 text-xs text-slate-600"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={editing.logoPath ?? ''}
+                  onChange={(e) => setEditing({ ...editing, logoPath: e.target.value })}
+                  placeholder="/logos/hdfc.svg or uploaded /uploads/media/..."
+                  className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
+                />
+              </div>
               <label className="flex items-center gap-2 pt-1 font-semibold text-slate-700">
                 <input type="checkbox" checked={editing.isActive ?? true} onChange={(e) => setEditing({ ...editing, isActive: e.target.checked })} />
                 Active in public comparisons
@@ -216,7 +338,36 @@ export function AdminBanksPanel({
           </Card>
         </div>
       )}
-    </Card>
+      {confirmToggle && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <Card className="w-full max-w-sm p-6 shadow-xl">
+            <h3 className="text-base font-bold text-slate-900">Confirm Bank Update</h3>
+            <p className="mt-2 text-xs text-slate-600">
+              {confirmToggle.restore
+                ? `Restore ${confirmToggle.item.name} on public comparisons?`
+                : `Deactivate ${confirmToggle.item.name}? Associated offers will stop showing until restored.`}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setConfirmToggle(null)} className="rounded-xl px-4 py-2 text-xs">Cancel</Button>
+              <Button
+                type="button"
+                variant="brand"
+                onClick={async () => {
+                  const current = confirmToggle;
+                  setConfirmToggle(null);
+                  if (current.restore) await restoreAdminBank(current.item.id);
+                  else await deactivateAdminBank(current.item.id);
+                  await onRefresh();
+                }}
+                className="rounded-xl px-4 py-2 text-xs"
+              >
+                Confirm
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -228,7 +379,14 @@ export function AdminFdPanel({
   const [editing, setEditing] = useState<
     (Partial<AdminFdRecord> & { bankId?: string }) | null
   >(null);
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [confirmToggle, setConfirmToggle] = useState<{
+    item: AdminFdRecord;
+    restore: boolean;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleSave = async (e: FormEvent) => {
@@ -262,109 +420,199 @@ export function AdminFdPanel({
     }
   };
 
-  return (
-    <Card className="p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900">FD Rates &amp; Tenures ({fdProducts.length})</h2>
-          <p className="text-xs text-slate-500">Edits reflect immediately on the public FD comparison page.</p>
-        </div>
-        <div className="flex gap-2">
-          <Button type="button" variant="secondary" onClick={() => downloadAdminCsv('fd-products')} className="rounded-xl px-3.5 py-2 text-xs">
-            Export CSV
-          </Button>
-          <Button
+  const columns: DataTableColumn<AdminFdRecord>[] = [
+    {
+      key: 'bank',
+      label: 'Bank',
+      sortValue: (f) => f.bank?.name ?? '',
+      cellClassName: 'py-2.5 pr-3 font-semibold text-slate-900',
+      render: (f) => f.bank?.name,
+    },
+    {
+      key: 'category',
+      label: 'Category',
+      sortValue: (f) => f.category,
+      cellClassName: 'px-3 py-2.5 text-slate-700',
+      render: (f) => f.category,
+    },
+    {
+      key: 'minTenureMonths',
+      label: 'Tenure',
+      sortValue: (f) => f.minTenureMonths,
+      cellClassName: 'px-3 py-2.5 text-slate-600 whitespace-nowrap',
+      render: (f) => `${f.minTenureMonths}–${f.maxTenureMonths}m`,
+    },
+    {
+      key: 'interestRate',
+      label: 'Rate',
+      sortValue: (f) => f.interestRate,
+      cellClassName: 'px-3 py-2.5 font-bold tabular-nums text-emerald-700',
+      render: (f) => `${f.interestRate.toFixed(2)}%`,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      sortValue: (f) => (f.isActive && !isExpired(f.expiresAt) ? 1 : 0),
+      render: (f) => {
+        const expired = isExpired(f.expiresAt);
+        return (
+          <span
+            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+              f.isActive && !expired
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-rose-50 text-rose-700'
+            }`}
+          >
+            {!f.isActive ? 'Inactive' : expired ? 'Expired' : 'Active'}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'lastUpdated',
+      label: 'Updated',
+      sortValue: (f) => f.lastUpdated,
+      cellClassName: 'px-3 py-2.5 text-slate-500 whitespace-nowrap',
+      render: (f) => formatDateCell(f.lastUpdated),
+    },
+    {
+      key: 'lastVerified',
+      label: 'Verified',
+      sortValue: (f) => f.lastVerified ?? '',
+      cellClassName: 'px-3 py-2.5 text-slate-500 whitespace-nowrap',
+      render: (f) => formatDateCell(f.lastVerified),
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      headerClassName: 'py-2.5 pl-3 text-right font-semibold',
+      cellClassName: 'py-2.5 pl-3 text-right',
+      render: (f) => (
+        <div className="flex justify-end gap-1.5">
+          <button
             type="button"
-            variant="brand"
-            disabled={banks.length === 0}
             onClick={() => {
               setError(null);
               setEditing({
-                bankId: banks[0]?.id,
-                category: 'REGULAR',
-                minTenureMonths: 12,
-                maxTenureMonths: 24,
-                interestRate: 7.0,
-                compoundingPerYear: 4,
-                isActive: true,
+                ...f,
+                bankId: f.bank.id,
+                lastVerified: toDateInputValue(f.lastVerified),
+                expiresAt: toDateInputValue(f.expiresAt),
               });
             }}
-            className="rounded-xl px-3.5 py-2 text-xs"
+            className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
           >
-            + Add FD Slab
-          </Button>
+            Edit
+          </button>
+          {f.isActive && !isExpired(f.expiresAt) ? (
+            <button
+              type="button"
+              onClick={() => setConfirmToggle({ item: f, restore: false })}
+              className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+            >
+              Deactivate
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmToggle({ item: f, restore: true })}
+              className="rounded-lg border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+            >
+              Restore
+            </button>
+          )}
         </div>
-      </div>
+      ),
+    },
+  ];
 
-      {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
-
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[820px] border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-2.5 pr-3 font-semibold">Bank</th>
-              <th className="px-3 py-2.5 font-semibold">Category</th>
-              <th className="px-3 py-2.5 font-semibold">Tenure</th>
-              <th className="px-3 py-2.5 font-semibold">Rate</th>
-              <th className="px-3 py-2.5 font-semibold">Status</th>
-              <th className="px-3 py-2.5 font-semibold">Updated</th>
-              <th className="px-3 py-2.5 font-semibold">Verified</th>
-              <th className="py-2.5 pl-3 text-right font-semibold">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {fdProducts.map((f) => {
-              const expired = Boolean(f.expiresAt && new Date(f.expiresAt) <= new Date());
-              return (
-                <tr key={f.id} className="hover:bg-slate-50/70">
-                  <td className="py-2.5 pr-3 font-semibold text-slate-900">{f.bank?.name}</td>
-                  <td className="px-3 py-2.5 text-slate-700">{f.category}</td>
-                  <td className="px-3 py-2.5 text-slate-600">{f.minTenureMonths}–{f.maxTenureMonths}m</td>
-                  <td className="px-3 py-2.5 font-bold tabular-nums text-emerald-700">{f.interestRate.toFixed(2)}%</td>
-                  <td className="px-3 py-2.5">
-                    <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${f.isActive && !expired ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-                      {!f.isActive ? 'Inactive' : expired ? 'Expired' : 'Active'}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5 text-slate-500">{formatDateCell(f.lastUpdated)}</td>
-                  <td className="px-3 py-2.5 text-slate-500">{formatDateCell(f.lastVerified)}</td>
-                  <td className="py-2.5 pl-3 text-right">
-                    <div className="flex justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setError(null);
-                          setEditing({
-                            ...f,
-                            bankId: f.bank.id,
-                            lastVerified: toDateInputValue(f.lastVerified),
-                            expiresAt: toDateInputValue(f.expiresAt),
-                          });
-                        }}
-                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-                      >
-                        Edit
-                      </button>
-                      {f.isActive && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await deactivateAdminFdProduct(f.id);
-                            await onRefresh();
-                          }}
-                          className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
-                        >
-                          Deactivate
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+  return (
+    <>
+      <AdminDataTable
+        title="FD Rates & Tenures (fd_products)"
+        subtitle="Edits reflect immediately on the public FD comparison page."
+        rows={fdProducts}
+        rowKey={(f) => f.id}
+        columns={columns}
+        minWidthClass="min-w-[840px]"
+        searchPlaceholder="Search bank, category, or slab label..."
+        searchText={(f) => `${f.bank?.name ?? ''} ${f.category} ${f.slabLabel ?? ''} ${f.interestRate}`}
+        filters={[
+          {
+            id: 'category',
+            label: 'Category',
+            options: [
+              { value: 'REGULAR', label: 'REGULAR' },
+              { value: 'SENIOR', label: 'SENIOR' },
+            ],
+            matches: (f, val) => f.category === val,
+          },
+          {
+            id: 'status',
+            label: 'Status',
+            options: [
+              { value: 'ACTIVE', label: 'Active' },
+              { value: 'INACTIVE', label: 'Inactive / Expired' },
+            ],
+            matches: (f, val) =>
+              val === 'ACTIVE'
+                ? f.isActive && !isExpired(f.expiresAt)
+                : !f.isActive || isExpired(f.expiresAt),
+          },
+        ]}
+        defaultSortKey="interestRate"
+        defaultSortDir="DESC"
+        onExportCsv={() => downloadAdminCsv('fd-products')}
+        headerActions={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={banks.length === 0}
+              onClick={() => setShowBulkModal(true)}
+              className="rounded-xl px-3 py-2 text-xs"
+            >
+              Bulk Update
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={banks.length === 0}
+              onClick={() => setShowImportModal(true)}
+              className="rounded-xl px-3 py-2 text-xs"
+            >
+              Import CSV
+            </Button>
+            <Button
+              type="button"
+              variant="brand"
+              disabled={banks.length === 0}
+              onClick={() => {
+                setError(null);
+                setEditing({
+                  bankId: banks[0]?.id,
+                  category: 'REGULAR',
+                  minTenureMonths: 12,
+                  maxTenureMonths: 24,
+                  interestRate: 7.0,
+                  compoundingPerYear: 4,
+                  isActive: true,
+                });
+              }}
+              className="rounded-xl px-3.5 py-2 text-xs"
+            >
+              + Add FD Slab
+            </Button>
+          </div>
+        }
+        afterHeader={
+          error ? (
+            <div className="mt-3"><Alert variant="error">{error}</Alert></div>
+          ) : notice ? (
+            <div className="mt-3"><Alert variant="success">{notice}</Alert></div>
+          ) : undefined
+        }
+      />
 
       {editing && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
@@ -426,7 +674,59 @@ export function AdminFdPanel({
           </Card>
         </div>
       )}
-    </Card>
+      {confirmToggle && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <Card className="w-full max-w-sm p-6 shadow-xl">
+            <h3 className="text-base font-bold text-slate-900">Confirm FD Slab Update</h3>
+            <p className="mt-2 text-xs text-slate-600">
+              {confirmToggle.restore
+                ? `Restore ${confirmToggle.item.bank?.name} (${confirmToggle.item.category}) FD slab?`
+                : `Deactivate ${confirmToggle.item.bank?.name} (${confirmToggle.item.category}) FD slab?`}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setConfirmToggle(null)} className="rounded-xl px-4 py-2 text-xs">Cancel</Button>
+              <Button
+                type="button"
+                variant="brand"
+                onClick={async () => {
+                  const current = confirmToggle;
+                  setConfirmToggle(null);
+                  if (current.restore) await restoreAdminFdProduct(current.item.id);
+                  else await deactivateAdminFdProduct(current.item.id);
+                  await onRefresh();
+                }}
+                className="rounded-xl px-4 py-2 text-xs"
+              >
+                Confirm
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {showBulkModal && (
+        <BulkRateUpdateModal
+          productType="FD"
+          banks={banks}
+          onClose={() => setShowBulkModal(false)}
+          onSuccess={async (msg) => {
+            setNotice(msg);
+            await onRefresh();
+          }}
+        />
+      )}
+
+      {showImportModal && (
+        <CsvRateImportModal
+          target="FD"
+          onClose={() => setShowImportModal(false)}
+          onSuccess={async (msg) => {
+            setNotice(msg);
+            await onRefresh();
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -438,7 +738,14 @@ export function AdminLoansPanel({
   const [editing, setEditing] = useState<
     (Partial<AdminLoanRecord> & { bankId?: string }) | null
   >(null);
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [confirmToggle, setConfirmToggle] = useState<{
+    item: AdminLoanRecord;
+    restore: boolean;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleSave = async (e: FormEvent) => {
@@ -475,115 +782,212 @@ export function AdminLoansPanel({
     }
   };
 
-  return (
-    <Card className="p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900">Loans &amp; Fees ({loanProducts.length})</h2>
-          <p className="text-xs text-slate-500">Manage loan categories, rates, processing fees, and CIBIL criteria.</p>
-        </div>
-        <div className="flex gap-2">
-          <Button type="button" variant="secondary" onClick={() => downloadAdminCsv('loan-products')} className="rounded-xl px-3.5 py-2 text-xs">
-            Export CSV
-          </Button>
-          <Button
+  const columns: DataTableColumn<AdminLoanRecord>[] = [
+    {
+      key: 'bank',
+      label: 'Bank',
+      sortValue: (l) => l.bank?.name ?? '',
+      cellClassName: 'py-2.5 pr-3 font-semibold text-slate-900',
+      render: (l) => l.bank?.name,
+    },
+    {
+      key: 'loanType',
+      label: 'Category',
+      sortValue: (l) => l.loanType,
+      cellClassName: 'px-3 py-2.5 text-slate-700',
+      render: (l) => l.loanType,
+    },
+    {
+      key: 'interestRate',
+      label: 'Rate',
+      sortValue: (l) => l.interestRate,
+      cellClassName: 'px-3 py-2.5 font-bold tabular-nums text-emerald-700',
+      render: (l) => `${l.interestRate.toFixed(2)}%`,
+    },
+    {
+      key: 'fees',
+      label: 'Fees',
+      sortValue: (l) => l.processingFeeFixed,
+      cellClassName: 'px-3 py-2.5 text-slate-600 whitespace-nowrap',
+      render: (l) => `${l.processingFeePercent}% + ₹${l.processingFeeFixed}`,
+    },
+    {
+      key: 'minCibilScore',
+      label: 'CIBIL',
+      sortValue: (l) => l.minCibilScore,
+      cellClassName: 'px-3 py-2.5 text-slate-600',
+      render: (l) => `${l.minCibilScore}+`,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      sortValue: (l) => (l.isActive && !isExpired(l.expiresAt) ? 1 : 0),
+      render: (l) => {
+        const expired = isExpired(l.expiresAt);
+        return (
+          <span
+            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+              l.isActive && !expired
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-rose-50 text-rose-700'
+            }`}
+          >
+            {!l.isActive ? 'Inactive' : expired ? 'Expired' : 'Active'}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'lastUpdated',
+      label: 'Updated',
+      sortValue: (l) => l.lastUpdated,
+      cellClassName: 'px-3 py-2.5 text-slate-500 whitespace-nowrap',
+      render: (l) => formatDateCell(l.lastUpdated),
+    },
+    {
+      key: 'lastVerified',
+      label: 'Verified',
+      sortValue: (l) => l.lastVerified ?? '',
+      cellClassName: 'px-3 py-2.5 text-slate-500 whitespace-nowrap',
+      render: (l) => formatDateCell(l.lastVerified),
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      headerClassName: 'py-2.5 pl-3 text-right font-semibold',
+      cellClassName: 'py-2.5 pl-3 text-right',
+      render: (l) => (
+        <div className="flex justify-end gap-1.5">
+          <button
             type="button"
-            variant="brand"
-            disabled={banks.length === 0}
             onClick={() => {
               setError(null);
               setEditing({
-                bankId: banks[0]?.id,
-                loanType: 'HOME',
-                minAmount: 100000,
-                maxAmount: 50000000,
-                minTenureMonths: 12,
-                maxTenureMonths: 360,
-                interestRate: 8.5,
-                processingFeePercent: 0,
-                processingFeeFixed: 10000,
-                minCibilScore: 700,
-                isActive: true,
+                ...l,
+                bankId: l.bank.id,
+                lastVerified: toDateInputValue(l.lastVerified),
+                expiresAt: toDateInputValue(l.expiresAt),
               });
             }}
-            className="rounded-xl px-3.5 py-2 text-xs"
+            className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
           >
-            + Add Loan
-          </Button>
+            Edit
+          </button>
+          {l.isActive && !isExpired(l.expiresAt) ? (
+            <button
+              type="button"
+              onClick={() => setConfirmToggle({ item: l, restore: false })}
+              className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+            >
+              Deactivate
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmToggle({ item: l, restore: true })}
+              className="rounded-lg border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+            >
+              Restore
+            </button>
+          )}
         </div>
-      </div>
+      ),
+    },
+  ];
 
-      {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
-
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[860px] border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-2.5 pr-3 font-semibold">Bank</th>
-              <th className="px-3 py-2.5 font-semibold">Category</th>
-              <th className="px-3 py-2.5 font-semibold">Rate</th>
-              <th className="px-3 py-2.5 font-semibold">Fees</th>
-              <th className="px-3 py-2.5 font-semibold">CIBIL</th>
-              <th className="px-3 py-2.5 font-semibold">Status</th>
-              <th className="px-3 py-2.5 font-semibold">Updated</th>
-              <th className="px-3 py-2.5 font-semibold">Verified</th>
-              <th className="py-2.5 pl-3 text-right font-semibold">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loanProducts.map((l) => {
-              const expired = Boolean(l.expiresAt && new Date(l.expiresAt) <= new Date());
-              return (
-                <tr key={l.id} className="hover:bg-slate-50/70">
-                  <td className="py-2.5 pr-3 font-semibold text-slate-900">{l.bank?.name}</td>
-                  <td className="px-3 py-2.5 text-slate-700">{l.loanType}</td>
-                  <td className="px-3 py-2.5 font-bold tabular-nums text-emerald-700">{l.interestRate.toFixed(2)}%</td>
-                  <td className="px-3 py-2.5 text-slate-600">{l.processingFeePercent}% + ₹{l.processingFeeFixed}</td>
-                  <td className="px-3 py-2.5 text-slate-600">{l.minCibilScore}+</td>
-                  <td className="px-3 py-2.5">
-                    <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${l.isActive && !expired ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-                      {!l.isActive ? 'Inactive' : expired ? 'Expired' : 'Active'}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5 text-slate-500">{formatDateCell(l.lastUpdated)}</td>
-                  <td className="px-3 py-2.5 text-slate-500">{formatDateCell(l.lastVerified)}</td>
-                  <td className="py-2.5 pl-3 text-right">
-                    <div className="flex justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setError(null);
-                          setEditing({
-                            ...l,
-                            bankId: l.bank.id,
-                            lastVerified: toDateInputValue(l.lastVerified),
-                            expiresAt: toDateInputValue(l.expiresAt),
-                          });
-                        }}
-                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-                      >
-                        Edit
-                      </button>
-                      {l.isActive && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await deactivateAdminLoanProduct(l.id);
-                            await onRefresh();
-                          }}
-                          className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
-                        >
-                          Deactivate
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+  return (
+    <>
+      <AdminDataTable
+        title="Loans & Fees (loan_products)"
+        subtitle="Manage loan categories, rates, processing fees, and CIBIL criteria."
+        rows={loanProducts}
+        rowKey={(l) => l.id}
+        columns={columns}
+        minWidthClass="min-w-[880px]"
+        searchPlaceholder="Search bank, loan category, rate, or CIBIL..."
+        searchText={(l) => `${l.bank?.name ?? ''} ${l.loanType} ${l.interestRate} ${l.minCibilScore}`}
+        filters={[
+          {
+            id: 'loanType',
+            label: 'Category',
+            options: [
+              { value: 'HOME', label: 'HOME' },
+              { value: 'CAR', label: 'CAR' },
+              { value: 'PERSONAL', label: 'PERSONAL' },
+              { value: 'EDUCATION', label: 'EDUCATION' },
+            ],
+            matches: (l, val) => l.loanType === val,
+          },
+          {
+            id: 'status',
+            label: 'Status',
+            options: [
+              { value: 'ACTIVE', label: 'Active' },
+              { value: 'INACTIVE', label: 'Inactive / Expired' },
+            ],
+            matches: (l, val) =>
+              val === 'ACTIVE'
+                ? l.isActive && !isExpired(l.expiresAt)
+                : !l.isActive || isExpired(l.expiresAt),
+          },
+        ]}
+        defaultSortKey="interestRate"
+        defaultSortDir="ASC"
+        onExportCsv={() => downloadAdminCsv('loan-products')}
+        headerActions={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={banks.length === 0}
+              onClick={() => setShowBulkModal(true)}
+              className="rounded-xl px-3 py-2 text-xs"
+            >
+              Bulk Update
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={banks.length === 0}
+              onClick={() => setShowImportModal(true)}
+              className="rounded-xl px-3 py-2 text-xs"
+            >
+              Import CSV
+            </Button>
+            <Button
+              type="button"
+              variant="brand"
+              disabled={banks.length === 0}
+              onClick={() => {
+                setError(null);
+                setEditing({
+                  bankId: banks[0]?.id,
+                  loanType: 'HOME',
+                  minAmount: 100000,
+                  maxAmount: 50000000,
+                  minTenureMonths: 12,
+                  maxTenureMonths: 360,
+                  interestRate: 8.5,
+                  processingFeePercent: 0,
+                  processingFeeFixed: 10000,
+                  minCibilScore: 700,
+                  isActive: true,
+                });
+              }}
+              className="rounded-xl px-3.5 py-2 text-xs"
+            >
+              + Add Loan
+            </Button>
+          </div>
+        }
+        afterHeader={
+          error ? (
+            <div className="mt-3"><Alert variant="error">{error}</Alert></div>
+          ) : notice ? (
+            <div className="mt-3"><Alert variant="success">{notice}</Alert></div>
+          ) : undefined
+        }
+      />
 
       {editing && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
@@ -663,7 +1067,59 @@ export function AdminLoansPanel({
           </Card>
         </div>
       )}
-    </Card>
+      {confirmToggle && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <Card className="w-full max-w-sm p-6 shadow-xl">
+            <h3 className="text-base font-bold text-slate-900">Confirm Loan Update</h3>
+            <p className="mt-2 text-xs text-slate-600">
+              {confirmToggle.restore
+                ? `Restore ${confirmToggle.item.bank?.name} (${confirmToggle.item.loanType}) loan product?`
+                : `Deactivate ${confirmToggle.item.bank?.name} (${confirmToggle.item.loanType}) loan product?`}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setConfirmToggle(null)} className="rounded-xl px-4 py-2 text-xs">Cancel</Button>
+              <Button
+                type="button"
+                variant="brand"
+                onClick={async () => {
+                  const current = confirmToggle;
+                  setConfirmToggle(null);
+                  if (current.restore) await restoreAdminLoanProduct(current.item.id);
+                  else await deactivateAdminLoanProduct(current.item.id);
+                  await onRefresh();
+                }}
+                className="rounded-xl px-4 py-2 text-xs"
+              >
+                Confirm
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {showBulkModal && (
+        <BulkRateUpdateModal
+          productType="LOAN"
+          banks={banks}
+          onClose={() => setShowBulkModal(false)}
+          onSuccess={async (msg) => {
+            setNotice(msg);
+            await onRefresh();
+          }}
+        />
+      )}
+
+      {showImportModal && (
+        <CsvRateImportModal
+          target="LOAN"
+          onClose={() => setShowImportModal(false)}
+          onSuccess={async (msg) => {
+            setNotice(msg);
+            await onRefresh();
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -675,7 +1131,12 @@ export function AdminCardsPanel({
   const [editing, setEditing] = useState<
     (Partial<AdminCardRecord> & { bankId?: string }) | null
   >(null);
+  const [confirmToggle, setConfirmToggle] = useState<{
+    item: AdminCardRecord;
+    restore: boolean;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploadingCardImg, setUploadingCardImg] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSave = async (e: FormEvent) => {
@@ -705,6 +1166,7 @@ export function AdminCardsPanel({
               : null,
           minCibilScore: Number(editing.minCibilScore),
           officialUrl: editing.officialUrl || null,
+          cardImageUrl: editing.cardImageUrl || null,
           conditions: editing.conditions || null,
           isActive: editing.isActive ?? true,
           lastVerified: editing.lastVerified || null,
@@ -722,17 +1184,146 @@ export function AdminCardsPanel({
     }
   };
 
-  return (
-    <Card className="p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+  const columns: DataTableColumn<AdminCardRecord>[] = [
+    {
+      key: 'cardName',
+      label: 'Card',
+      sortValue: (c) => c.cardName,
+      cellClassName: 'py-2.5 pr-3',
+      render: (c) => (
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Credit Cards ({cards.length})</h2>
-          <p className="text-xs text-slate-500">Manage rewards, annual fees, caps, conditions, and verification status.</p>
+          <p className="font-semibold text-slate-900">{c.cardName}</p>
+          <p className="text-[11px] text-slate-500">{c.bank?.name}</p>
         </div>
-        <div className="flex gap-2">
-          <Button type="button" variant="secondary" onClick={() => downloadAdminCsv('cards')} className="rounded-xl px-3.5 py-2 text-xs">
-            Export CSV
-          </Button>
+      ),
+    },
+    {
+      key: 'annualFee',
+      label: 'Fee',
+      sortValue: (c) => c.annualFee,
+      cellClassName: 'px-3 py-2.5 tabular-nums text-slate-700',
+      render: (c) => `₹${c.annualFee}`,
+    },
+    {
+      key: 'maxCashbackRate',
+      label: 'Food / Fuel / Shop / Travel',
+      sortValue: (c) => c.maxCashbackRate,
+      cellClassName: 'px-3 py-2.5 tabular-nums text-slate-600 whitespace-nowrap',
+      render: (c) => `${c.foodRate}% / ${c.fuelRate}% / ${c.shoppingRate}% / ${c.travelRate}%`,
+    },
+    {
+      key: 'minCibilScore',
+      label: 'CIBIL',
+      sortValue: (c) => c.minCibilScore,
+      cellClassName: 'px-3 py-2.5 text-slate-600',
+      render: (c) => `${c.minCibilScore}+`,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      sortValue: (c) => (c.isActive && !isExpired(c.expiresAt) ? 1 : 0),
+      render: (c) => {
+        const expired = isExpired(c.expiresAt);
+        return (
+          <span
+            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+              c.isActive && !expired
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-rose-50 text-rose-700'
+            }`}
+          >
+            {!c.isActive ? 'Inactive' : expired ? 'Expired' : 'Active'}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'lastUpdated',
+      label: 'Updated',
+      sortValue: (c) => c.lastUpdated,
+      cellClassName: 'px-3 py-2.5 text-slate-500 whitespace-nowrap',
+      render: (c) => formatDateCell(c.lastUpdated),
+    },
+    {
+      key: 'lastVerified',
+      label: 'Verified',
+      sortValue: (c) => c.lastVerified ?? '',
+      cellClassName: 'px-3 py-2.5 text-slate-500 whitespace-nowrap',
+      render: (c) => formatDateCell(c.lastVerified),
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      headerClassName: 'py-2.5 pl-3 text-right font-semibold',
+      cellClassName: 'py-2.5 pl-3 text-right',
+      render: (c) => (
+        <div className="flex justify-end gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setEditing({
+                ...c,
+                bankId: c.bank.id,
+                lastVerified: toDateInputValue(c.lastVerified),
+                expiresAt: toDateInputValue(c.expiresAt),
+              });
+            }}
+            className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            Edit
+          </button>
+          {c.isActive && !isExpired(c.expiresAt) ? (
+            <button
+              type="button"
+              onClick={() => setConfirmToggle({ item: c, restore: false })}
+              className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+            >
+              Deactivate
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmToggle({ item: c, restore: true })}
+              className="rounded-lg border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+            >
+              Restore
+            </button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <AdminDataTable
+        title="Credit Cards (credit_cards)"
+        subtitle="Manage cards, rewards, annual fees, caps, conditions, and verification status."
+        rows={cards}
+        rowKey={(c) => c.id}
+        columns={columns}
+        minWidthClass="min-w-[920px]"
+        searchPlaceholder="Search card name, bank, or reward label..."
+        searchText={(c) => `${c.cardName} ${c.bank?.name ?? ''} ${c.bestRewardLabel} ${c.conditions ?? ''}`}
+        filters={[
+          {
+            id: 'status',
+            label: 'Status',
+            options: [
+              { value: 'ACTIVE', label: 'Active' },
+              { value: 'INACTIVE', label: 'Inactive / Expired' },
+            ],
+            matches: (c, val) =>
+              val === 'ACTIVE'
+                ? c.isActive && !isExpired(c.expiresAt)
+                : !c.isActive || isExpired(c.expiresAt),
+          },
+        ]}
+        defaultSortKey="maxCashbackRate"
+        defaultSortDir="DESC"
+        onExportCsv={() => downloadAdminCsv('cards')}
+        headerActions={
           <Button
             type="button"
             variant="brand"
@@ -760,83 +1351,9 @@ export function AdminCardsPanel({
           >
             + Add Card
           </Button>
-        </div>
-      </div>
-
-      {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
-
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[900px] border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-2.5 pr-3 font-semibold">Card</th>
-              <th className="px-3 py-2.5 font-semibold">Fee</th>
-              <th className="px-3 py-2.5 font-semibold">Food / Fuel / Shop / Travel</th>
-              <th className="px-3 py-2.5 font-semibold">CIBIL</th>
-              <th className="px-3 py-2.5 font-semibold">Status</th>
-              <th className="px-3 py-2.5 font-semibold">Updated</th>
-              <th className="px-3 py-2.5 font-semibold">Verified</th>
-              <th className="py-2.5 pl-3 text-right font-semibold">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {cards.map((c) => {
-              const expired = Boolean(c.expiresAt && new Date(c.expiresAt) <= new Date());
-              return (
-                <tr key={c.id} className="hover:bg-slate-50/70">
-                  <td className="py-2.5 pr-3">
-                    <p className="font-semibold text-slate-900">{c.cardName}</p>
-                    <p className="text-[11px] text-slate-500">{c.bank?.name}</p>
-                  </td>
-                  <td className="px-3 py-2.5 tabular-nums text-slate-700">₹{c.annualFee}</td>
-                  <td className="px-3 py-2.5 tabular-nums text-slate-600">
-                    {c.foodRate}% / {c.fuelRate}% / {c.shoppingRate}% / {c.travelRate}%
-                  </td>
-                  <td className="px-3 py-2.5 text-slate-600">{c.minCibilScore}+</td>
-                  <td className="px-3 py-2.5">
-                    <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${c.isActive && !expired ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-                      {!c.isActive ? 'Inactive' : expired ? 'Expired' : 'Active'}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5 text-slate-500">{formatDateCell(c.lastUpdated)}</td>
-                  <td className="px-3 py-2.5 text-slate-500">{formatDateCell(c.lastVerified)}</td>
-                  <td className="py-2.5 pl-3 text-right">
-                    <div className="flex justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setError(null);
-                          setEditing({
-                            ...c,
-                            bankId: c.bank.id,
-                            lastVerified: toDateInputValue(c.lastVerified),
-                            expiresAt: toDateInputValue(c.expiresAt),
-                          });
-                        }}
-                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-                      >
-                        Edit
-                      </button>
-                      {c.isActive && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await deactivateAdminCard(c.id);
-                            await onRefresh();
-                          }}
-                          className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
-                        >
-                          Deactivate
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+        }
+        afterHeader={error ? <div className="mt-3"><Alert variant="error">{error}</Alert></div> : undefined}
+      />
 
       {editing && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
@@ -915,6 +1432,49 @@ export function AdminCardsPanel({
                 <span className="font-semibold text-slate-700">Source URL</span>
                 <input type="url" value={editing.sourceUrl ?? ''} onChange={(e) => setEditing({ ...editing, sourceUrl: e.target.value })} placeholder="https://..." className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
               </label>
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
+                <span className="block font-semibold text-slate-700">
+                  Card Image (PNG, JPG, WebP · max 2 MB)
+                </span>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  {editing.cardImageUrl && (
+                    <img
+                      src={resolveMediaUrl(editing.cardImageUrl) || editing.cardImageUrl}
+                      alt="Card preview"
+                      className="h-12 w-20 rounded-lg border border-slate-200 bg-white object-cover"
+                    />
+                  )}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={uploadingCardImg}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setError(null);
+                      setUploadingCardImg(true);
+                      try {
+                        const res = await uploadAdminImage(file);
+                        setEditing((prev) =>
+                          prev ? { ...prev, cardImageUrl: res.url } : prev,
+                        );
+                      } catch (err) {
+                        setError(extractApiErrorMessage(err, 'Card image upload failed.'));
+                      } finally {
+                        setUploadingCardImg(false);
+                      }
+                    }}
+                    className="flex-1 text-xs text-slate-600"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={editing.cardImageUrl ?? ''}
+                  onChange={(e) => setEditing({ ...editing, cardImageUrl: e.target.value })}
+                  placeholder="Optional uploaded /uploads/media/... URL"
+                  className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
+                />
+              </div>
               <label className="flex items-center gap-2 font-semibold text-slate-700">
                 <input type="checkbox" checked={editing.isActive ?? true} onChange={(e) => setEditing({ ...editing, isActive: e.target.checked })} />
                 Active in credit card comparison
@@ -927,6 +1487,134 @@ export function AdminCardsPanel({
           </Card>
         </div>
       )}
-    </Card>
+      {confirmToggle && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <Card className="w-full max-w-sm p-6 shadow-xl">
+            <h3 className="text-base font-bold text-slate-900">Confirm Card Update</h3>
+            <p className="mt-2 text-xs text-slate-600">
+              {confirmToggle.restore
+                ? `Restore ${confirmToggle.item.cardName} on card comparison?`
+                : `Deactivate ${confirmToggle.item.cardName}?`}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setConfirmToggle(null)} className="rounded-xl px-4 py-2 text-xs">Cancel</Button>
+              <Button
+                type="button"
+                variant="brand"
+                onClick={async () => {
+                  const current = confirmToggle;
+                  setConfirmToggle(null);
+                  if (current.restore) await restoreAdminCard(current.item.id);
+                  else await deactivateAdminCard(current.item.id);
+                  await onRefresh();
+                }}
+                className="rounded-xl px-4 py-2 text-xs"
+              >
+                Confirm
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function AdminRewardsPanel({ cards }: Pick<CatalogProps, 'cards'>) {
+  const columns: DataTableColumn<AdminCardRecord>[] = [
+    {
+      key: 'cardName',
+      label: 'Card & Bank',
+      sortValue: (c) => c.cardName,
+      render: (c) => (
+        <div>
+          <p className="font-semibold text-slate-900">{c.cardName}</p>
+          <p className="text-[11px] text-slate-500">{c.bank?.name}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'foodRate',
+      label: 'Food',
+      sortValue: (c) => c.foodRate,
+      cellClassName: 'px-3 py-2.5 tabular-nums text-slate-700',
+      render: (c) => `${c.foodRate}%`,
+    },
+    {
+      key: 'fuelRate',
+      label: 'Fuel',
+      sortValue: (c) => c.fuelRate,
+      cellClassName: 'px-3 py-2.5 tabular-nums text-slate-700',
+      render: (c) => `${c.fuelRate}%`,
+    },
+    {
+      key: 'shoppingRate',
+      label: 'Shopping',
+      sortValue: (c) => c.shoppingRate,
+      cellClassName: 'px-3 py-2.5 tabular-nums text-slate-700',
+      render: (c) => `${c.shoppingRate}%`,
+    },
+    {
+      key: 'travelRate',
+      label: 'Travel',
+      sortValue: (c) => c.travelRate,
+      cellClassName: 'px-3 py-2.5 tabular-nums text-slate-700',
+      render: (c) => `${c.travelRate}%`,
+    },
+    {
+      key: 'otherRate',
+      label: 'Other',
+      sortValue: (c) => c.otherRate,
+      cellClassName: 'px-3 py-2.5 tabular-nums text-slate-700',
+      render: (c) => `${c.otherRate}%`,
+    },
+    {
+      key: 'monthlyRewardCap',
+      label: 'Monthly Cap',
+      sortValue: (c) => c.monthlyRewardCap ?? -1,
+      cellClassName: 'px-3 py-2.5 tabular-nums text-slate-600',
+      render: (c) => (c.monthlyRewardCap !== null ? `₹${c.monthlyRewardCap}` : 'No cap'),
+    },
+    {
+      key: 'annualFee',
+      label: 'Annual Fee',
+      sortValue: (c) => c.annualFee,
+      cellClassName: 'px-3 py-2.5 tabular-nums text-slate-700',
+      render: (c) => `₹${c.annualFee}`,
+    },
+    {
+      key: 'conditions',
+      label: 'Conditions',
+      cellClassName: 'max-w-[220px] truncate py-2.5 pl-3 text-slate-500',
+      render: (c) => <span title={c.conditions ?? ''}>{c.conditions || '—'}</span>,
+    },
+  ];
+
+  return (
+    <AdminDataTable
+      title="Credit Card Rewards & Caps (credit_cards)"
+      subtitle="Focused view of category reward rates, monthly caps, annual fees, and reward conditions."
+      rows={cards}
+      rowKey={(c) => c.id}
+      columns={columns}
+      minWidthClass="min-w-[940px]"
+      searchPlaceholder="Search card, bank, category highlight, or conditions..."
+      searchText={(c) => `${c.cardName} ${c.bank?.name ?? ''} ${c.bestRewardLabel} ${c.conditions ?? ''}`}
+      filters={[
+        {
+          id: 'status',
+          label: 'Status',
+          options: [
+            { value: 'ACTIVE', label: 'Active' },
+            { value: 'INACTIVE', label: 'Inactive' },
+          ],
+          matches: (c, val) => (val === 'ACTIVE' ? c.isActive : !c.isActive),
+        },
+      ]}
+      defaultSortKey="shoppingRate"
+      defaultSortDir="DESC"
+      onExportCsv={() => downloadAdminCsv('rewards')}
+      exportLabel="Export Rewards CSV"
+    />
   );
 }

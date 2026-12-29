@@ -4,28 +4,51 @@ import {
   deleteAdminUser,
   downloadAdminCsv,
   fetchAdminUsers,
+  forceLogoutAdminUser,
   setAdminUserBlocked,
-  setAdminUserRole,
 } from '../../api/admin';
-import { UserRole } from '../../types/auth';
 import { extractApiErrorMessage } from '../../utils/validation';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 
 interface PendingAction {
-  type: 'BLOCK' | 'UNBLOCK' | 'ROLE' | 'DELETE';
+  type: 'BLOCK' | 'UNBLOCK' | 'FORCE_LOGOUT' | 'DELETE';
   user: AdminUserRecord;
-  nextRole?: UserRole;
 }
+
+type SortField =
+  | 'createdAt'
+  | 'lastLogin'
+  | 'lastSeen'
+  | 'totalLogins'
+  | 'name'
+  | 'email'
+  | 'role'
+  | 'isBlocked';
 
 interface AdminUsersPanelProps {
   currentAdminId: string;
+  onSelectUser: (userId: string) => void;
   onDataChanged: () => void;
+}
+
+function formatDateTimeCell(iso: string | null): string {
+  if (!iso) return 'Never';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? '—'
+    : d.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
 }
 
 export function AdminUsersPanel({
   currentAdminId,
+  onSelectUser,
   onDataChanged,
 }: AdminUsersPanelProps) {
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
@@ -36,6 +59,8 @@ export function AdminUsersPanel({
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [verifiedFilter, setVerifiedFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState<SortField>('createdAt');
+  const [sortDir, setSortDir] = useState<'ASC' | 'DESC'>('DESC');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +76,8 @@ export function AdminUsersPanel({
         role: roleFilter,
         verified: verifiedFilter,
         status: statusFilter,
+        sortBy,
+        sortDir,
         page,
         limit: 15,
       });
@@ -62,11 +89,26 @@ export function AdminUsersPanel({
     } finally {
       setLoading(false);
     }
-  }, [search, roleFilter, verifiedFilter, statusFilter, page]);
+  }, [search, roleFilter, verifiedFilter, statusFilter, sortBy, sortDir, page]);
 
   useEffect(() => {
     loadUsers();
   }, [loadUsers]);
+
+  const toggleSort = (field: SortField) => {
+    if (sortBy === field) {
+      setSortDir((prev) => (prev === 'DESC' ? 'ASC' : 'DESC'));
+    } else {
+      setSortBy(field);
+      setSortDir(field === 'name' || field === 'email' ? 'ASC' : 'DESC');
+    }
+    setPage(1);
+  };
+
+  const sortIndicator = (field: SortField) => {
+    if (sortBy !== field) return '';
+    return sortDir === 'ASC' ? ' ↑' : ' ↓';
+  };
 
   const executeConfirmedAction = async () => {
     if (!pendingAction) return;
@@ -75,16 +117,16 @@ export function AdminUsersPanel({
     setSuccess(null);
 
     try {
-      const { type, user, nextRole } = pendingAction;
+      const { type, user } = pendingAction;
       if (type === 'BLOCK') {
         await setAdminUserBlocked(user.id, true);
         setSuccess(`Blocked ${user.email}.`);
       } else if (type === 'UNBLOCK') {
         await setAdminUserBlocked(user.id, false);
         setSuccess(`Unblocked ${user.email}.`);
-      } else if (type === 'ROLE' && nextRole) {
-        await setAdminUserRole(user.id, nextRole);
-        setSuccess(`Updated role for ${user.email} to ${nextRole}.`);
+      } else if (type === 'FORCE_LOGOUT') {
+        const res = await forceLogoutAdminUser(user.id);
+        setSuccess(res.message);
       } else if (type === 'DELETE') {
         await deleteAdminUser(user.id);
         setSuccess(`Deleted user ${user.email}.`);
@@ -105,7 +147,7 @@ export function AdminUsersPanel({
         <div>
           <h2 className="text-lg font-bold text-slate-900">Users ({total})</h2>
           <p className="text-xs text-slate-500">
-            Search, filter, manage status/roles, or export safe user records to CSV.
+            Search, filter, sort, inspect user login history, manage roles, or export CSV.
           </p>
         </div>
 
@@ -119,7 +161,7 @@ export function AdminUsersPanel({
         </Button>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-4">
+      <div className="mt-4 grid gap-3 sm:grid-cols-5">
         <input
           type="search"
           value={search}
@@ -128,7 +170,7 @@ export function AdminUsersPanel({
             setPage(1);
           }}
           placeholder="Search name, email, phone..."
-          className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-[#0b4ef6] focus:outline-none"
+          className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-[#0b4ef6] focus:outline-none sm:col-span-2"
         />
 
         <select
@@ -186,28 +228,89 @@ export function AdminUsersPanel({
       )}
 
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[780px] border-collapse text-left text-xs">
+        <table className="w-full min-w-[1140px] border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-2.5 pr-3 font-semibold">User</th>
+              <th className="py-2.5 pr-3 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => toggleSort('name')}
+                  className="hover:text-slate-900"
+                >
+                  User{sortIndicator('name')}
+                </button>
+              </th>
               <th className="px-3 py-2.5 font-semibold">Phone</th>
-              <th className="px-3 py-2.5 font-semibold">Role</th>
+              <th className="px-3 py-2.5 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => toggleSort('role')}
+                  className="hover:text-slate-900"
+                >
+                  Role{sortIndicator('role')}
+                </button>
+              </th>
               <th className="px-3 py-2.5 font-semibold">Verified</th>
-              <th className="px-3 py-2.5 font-semibold">Status</th>
-              <th className="px-3 py-2.5 font-semibold">Joined</th>
+              <th className="px-3 py-2.5 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => toggleSort('isBlocked')}
+                  className="hover:text-slate-900"
+                >
+                  Status{sortIndicator('isBlocked')}
+                </button>
+              </th>
+              <th className="px-3 py-2.5 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => toggleSort('lastLogin')}
+                  className="hover:text-slate-900"
+                >
+                  Last Login{sortIndicator('lastLogin')}
+                </button>
+              </th>
+              <th className="px-3 py-2.5 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => toggleSort('lastSeen')}
+                  className="hover:text-slate-900"
+                >
+                  Last Seen{sortIndicator('lastSeen')}
+                </button>
+              </th>
+              <th className="px-3 py-2.5 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => toggleSort('totalLogins')}
+                  className="hover:text-slate-900"
+                >
+                  Logins{sortIndicator('totalLogins')}
+                </button>
+              </th>
+              <th className="px-3 py-2.5 font-semibold">Password Set</th>
+              <th className="px-3 py-2.5 font-semibold">Password Changed</th>
+              <th className="px-3 py-2.5 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => toggleSort('createdAt')}
+                  className="hover:text-slate-900"
+                >
+                  Joined{sortIndicator('createdAt')}
+                </button>
+              </th>
               <th className="py-2.5 pl-3 text-right font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={7} className="py-8 text-center text-slate-500">
+                <td colSpan={12} className="py-8 text-center text-slate-500">
                   Loading users...
                 </td>
               </tr>
             ) : users.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-8 text-center text-slate-500">
+                <td colSpan={12} className="py-8 text-center text-slate-500">
                   No users match the selected filters.
                 </td>
               </tr>
@@ -217,8 +320,14 @@ export function AdminUsersPanel({
                 return (
                   <tr key={u.id} className="hover:bg-slate-50/70">
                     <td className="py-2.5 pr-3">
-                      <p className="font-semibold text-slate-900">{u.name}</p>
-                      <p className="text-[11px] text-slate-500">{u.email}</p>
+                      <button
+                        type="button"
+                        onClick={() => onSelectUser(u.id)}
+                        className="text-left hover:underline"
+                      >
+                        <p className="font-semibold text-[#0b4ef6]">{u.name}</p>
+                        <p className="text-[11px] text-slate-500">{u.email}</p>
+                      </button>
                     </td>
                     <td className="px-3 py-2.5 tabular-nums text-slate-600">
                       {u.phoneNumber || '—'}
@@ -250,52 +359,94 @@ export function AdminUsersPanel({
                         {u.isBlocked ? 'Blocked' : 'Active'}
                       </span>
                     </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap text-slate-600">
+                      {formatDateTimeCell(u.lastLogin)}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap">
+                      {u.isOnline ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          Online now
+                        </span>
+                      ) : (
+                        <span className="text-slate-500">
+                          {formatDateTimeCell(u.lastSeen)}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 font-semibold tabular-nums text-slate-800">
+                      {u.totalLogins}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          u.passwordSet
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-amber-50 text-amber-700'
+                        }`}
+                      >
+                        {u.passwordSet ? 'Yes' : 'No'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap text-slate-600">
+                      {u.passwordChangedAt
+                        ? formatDateTimeCell(u.passwordChangedAt)
+                        : '—'}
+                    </td>
                     <td className="px-3 py-2.5 whitespace-nowrap text-slate-500">
                       {new Date(u.createdAt).toLocaleDateString('en-IN')}
                     </td>
                     <td className="py-2.5 pl-3 text-right">
-                      {isSelf ? (
-                        <span className="text-[11px] text-slate-400">Current session</span>
-                      ) : (
-                        <div className="flex flex-wrap justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPendingAction({
-                                type: u.isBlocked ? 'UNBLOCK' : 'BLOCK',
-                                user: u,
-                              })
-                            }
-                            className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-                          >
-                            {u.isBlocked ? 'Unblock' : 'Block'}
-                          </button>
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onSelectUser(u.id)}
+                          className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          Details
+                        </button>
+                        {!isSelf && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPendingAction({
+                                  type: 'FORCE_LOGOUT',
+                                  user: u,
+                                })
+                              }
+                              className="rounded-lg border border-amber-200 px-2 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-50"
+                            >
+                              Force Logout
+                            </button>
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPendingAction({
-                                type: 'ROLE',
-                                user: u,
-                                nextRole: u.role === 'ADMIN' ? 'USER' : 'ADMIN',
-                              })
-                            }
-                            className="rounded-lg border border-blue-200 px-2 py-1 text-[11px] font-semibold text-[#0b4ef6] hover:bg-blue-50"
-                          >
-                            Make {u.role === 'ADMIN' ? 'USER' : 'ADMIN'}
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPendingAction({
+                                  type: u.isBlocked ? 'UNBLOCK' : 'BLOCK',
+                                  user: u,
+                                })
+                              }
+                              className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                            >
+                              {u.isBlocked ? 'Unblock' : 'Block'}
+                            </button>
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPendingAction({ type: 'DELETE', user: u })
-                            }
-                            className="rounded-lg border border-rose-200 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      )}
+                            {u.role !== 'ADMIN' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPendingAction({ type: 'DELETE', user: u })
+                                }
+                                className="rounded-lg border border-rose-200 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -307,7 +458,7 @@ export function AdminUsersPanel({
 
       <div className="mt-4 flex items-center justify-between text-xs text-slate-600">
         <span>
-          Page {page} of {totalPages}
+          Total: {total} rows · Page {page} of {totalPages}
         </span>
         <div className="flex gap-2">
           <Button
@@ -346,8 +497,8 @@ export function AdminUsersPanel({
                 `Block ${pendingAction.user.email} from signing in?`}
               {pendingAction.type === 'UNBLOCK' &&
                 `Restore access for ${pendingAction.user.email}?`}
-              {pendingAction.type === 'ROLE' &&
-                `Change role for ${pendingAction.user.email} from ${pendingAction.user.role} to ${pendingAction.nextRole}?`}
+              {pendingAction.type === 'FORCE_LOGOUT' &&
+                `Force sign out ${pendingAction.user.email} from all active browsers and sessions?`}
               {pendingAction.type === 'DELETE' &&
                 `Permanently delete user ${pendingAction.user.email}? This action cannot be undone.`}
             </p>
