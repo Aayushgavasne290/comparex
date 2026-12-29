@@ -5,6 +5,16 @@ import { ACCESS_TOKEN_COOKIE, THIRTY_DAYS_IN_MS } from './auth-session';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 
+jest.mock('firebase-admin/app', () => ({
+  getApps: jest.fn(() => []),
+  initializeApp: jest.fn(),
+  cert: jest.fn(),
+}));
+
+jest.mock('firebase-admin/auth', () => ({
+  getAuth: jest.fn(() => ({ verifyIdToken: jest.fn() })),
+}));
+
 describe('AuthController', () => {
   const mockAuthService = {
     login: jest.fn(),

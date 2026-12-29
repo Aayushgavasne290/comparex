@@ -247,4 +247,57 @@ describe('Admin Security & Auth (Step 2)', () => {
       ),
     ).rejects.toThrow(UnauthorizedException);
   });
+
+  it('rate-limits excessive requests from the same IP across attempts', async () => {
+    mockAttemptRepo.findOne.mockResolvedValue(null);
+    mockUsersService.findByEmail.mockResolvedValue(null);
+
+    for (let i = 0; i < 15; i += 1) {
+      await expect(
+        adminAuthService.startLogin(
+          { email: `probe${i}@example.com`, password: 'WrongPassword' },
+          '192.168.1.99',
+        ),
+      ).rejects.toThrow(UnauthorizedException);
+    }
+
+    await expect(
+      adminAuthService.startLogin(
+        { email: 'probe16@example.com', password: 'WrongPassword' },
+        '192.168.1.99',
+      ),
+    ).rejects.toThrow(HttpException);
+  });
+
+  it('allows the second team admin to authenticate and enter Email OTP 2FA', async () => {
+    const secondAdmin = {
+      ...adminUser,
+      id: 'admin-2',
+      name: 'Team Admin 2',
+      email: 'partner@comparex.com',
+      passwordHash: '$2b$12$hash2',
+    } as User;
+
+    mockAttemptRepo.findOne.mockResolvedValue(null);
+    mockUsersService.findByEmail.mockResolvedValue(secondAdmin);
+    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+    mockOtpService.issueAndSendOtp.mockResolvedValue({
+      expiresInSeconds: 300,
+      cooldownSeconds: 45,
+    });
+    mockJwtService.signAsync.mockResolvedValue('challenge-jwt-2');
+
+    const challenge = await adminAuthService.startLogin(
+      { email: 'partner@comparex.com', password: 'PartnerPass1' },
+      '127.0.0.1',
+    );
+    expect(challenge.challengeToken).toBe('challenge-jwt-2');
+    expect(mockOtpService.issueAndSendOtp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: secondAdmin.id,
+        target: 'partner@comparex.com',
+        purpose: OtpPurpose.ADMIN_LOGIN,
+      }),
+    );
+  });
 });

@@ -2,7 +2,6 @@ import { BadRequestException, HttpException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { EmailService } from '../notifications/email.service';
-import { SmsProvider } from '../notifications/sms.provider';
 import { OtpChannel, OtpCode, OtpPurpose } from './otp-code.entity';
 import { OtpService } from './otp.service';
 
@@ -18,7 +17,6 @@ describe('OtpService', () => {
     delete: jest.Mock;
   };
   let emailService: jest.Mocked<EmailService>;
-  let smsProvider: jest.Mocked<SmsProvider>;
 
   function hashForTest(otp: string, salt = 'aabbccddeeff00112233445566778899'): string {
     const digest = crypto.createHash('sha256').update(`${salt}:${otp}`).digest('hex');
@@ -89,10 +87,6 @@ describe('OtpService', () => {
       sendOtpEmail: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<EmailService>;
 
-    smsProvider = {
-      sendOtp: jest.fn().mockResolvedValue(undefined),
-    };
-
     const config = {
       get: jest.fn((_k: string, fallback?: string) => fallback),
     } as unknown as ConfigService;
@@ -100,7 +94,6 @@ describe('OtpService', () => {
     otpService = new OtpService(
       otpRepo as never,
       emailService,
-      smsProvider,
       config,
     );
   });
@@ -142,19 +135,19 @@ describe('OtpService', () => {
     await otpService.issueAndSendOtp({
       userId: null,
       purpose: OtpPurpose.SIGNUP,
-      channel: OtpChannel.PHONE,
-      target: '+919876543210',
+      channel: OtpChannel.EMAIL,
+      target: 'cooldown@gmail.com',
       requestIp: '10.0.0.2',
     });
 
-    expect(smsProvider.sendOtp).toHaveBeenCalledTimes(1);
+    expect(emailService.sendOtpEmail).toHaveBeenCalledTimes(1);
 
     await expect(
       otpService.issueAndSendOtp({
         userId: null,
         purpose: OtpPurpose.SIGNUP,
-        channel: OtpChannel.PHONE,
-        target: '+919876543210',
+        channel: OtpChannel.EMAIL,
+        target: 'cooldown@gmail.com',
         requestIp: '10.0.0.2',
       }),
     ).rejects.toThrow(/Please wait \d+ seconds/);
@@ -289,10 +282,21 @@ describe('OtpService', () => {
     ).rejects.toThrow('No active OTP found');
   });
 
-  it('removes undelivered OTP rows when email or SMS transport fails', async () => {
-    smsProvider.sendOtp = jest
-      .fn()
-      .mockRejectedValue(new Error('Twilio config error'));
+  it('removes undelivered OTP rows when email transport fails and rejects direct SMS channel calls', async () => {
+    emailService.sendOtpEmail.mockRejectedValue(new Error('SMTP error'));
+
+    await expect(
+      otpService.issueAndSendOtp({
+        userId: null,
+        purpose: OtpPurpose.SIGNUP,
+        channel: OtpChannel.EMAIL,
+        target: 'fail@gmail.com',
+        requestIp: '10.0.0.3',
+      }),
+    ).rejects.toThrow('SMTP error');
+
+    expect(otpRepo.delete).toHaveBeenCalledWith({ id: 'otp-1' });
+    expect(storedRows).toHaveLength(0);
 
     await expect(
       otpService.issueAndSendOtp({
@@ -302,9 +306,6 @@ describe('OtpService', () => {
         target: '+919876543210',
         requestIp: '10.0.0.3',
       }),
-    ).rejects.toThrow('Twilio config error');
-
-    expect(otpRepo.delete).toHaveBeenCalledWith({ id: 'otp-1' });
-    expect(storedRows).toHaveLength(0);
+    ).rejects.toThrow(BadRequestException);
   });
 });
