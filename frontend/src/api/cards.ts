@@ -4,6 +4,8 @@ export interface CardMatchItem {
   id: string;
   bankId: string;
   bankName: string;
+  bankLogoPath?: string | null;
+  cardImageUrl?: string | null;
   cardName: string;
   tierLabel: string;
   cardTheme: string;

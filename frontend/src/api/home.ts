@@ -15,6 +15,7 @@ export interface HomeHighlights {
   bestCashbackRate: number | null;
   latestUpdatedAt: string | null;
   latestVerifiedAt?: string | null;
+  lastVerifiedText?: string | null;
   recentUpdates: HomeRateUpdateItem[];
 }
 

@@ -6,6 +6,7 @@ export interface LoanOfferItem {
   id: string;
   bankId: string;
   bankName: string;
+  bankLogoPath?: string | null;
   officialUrl: string | null;
   loanType: LoanType;
   interestRate: number;
