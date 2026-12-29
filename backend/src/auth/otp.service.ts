@@ -2,7 +2,6 @@ import {
   BadRequestException,
   HttpException,
   HttpStatus,
-  Inject,
   Injectable,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -10,7 +9,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as crypto from 'crypto';
 import { IsNull, MoreThanOrEqual, Repository } from 'typeorm';
 import { EmailService } from '../notifications/email.service';
-import { SMS_PROVIDER, SmsProvider } from '../notifications/sms.provider';
 import { OtpChannel, OtpCode, OtpPurpose } from './otp-code.entity';
 
 export const DEFAULT_OTP_EXPIRY_MINUTES = 5;
@@ -31,6 +29,8 @@ export interface IssueOtpParams {
   channel: OtpChannel;
   target: string;
   requestIp?: string | null;
+  actionUrl?: string;
+  actionLabel?: string;
 }
 
 export interface IssueOtpSummary {
@@ -54,8 +54,6 @@ export class OtpService {
     @InjectRepository(OtpCode)
     private readonly otpRepository: Repository<OtpCode>,
     private readonly emailService: EmailService,
-    @Inject(SMS_PROVIDER)
-    private readonly smsProvider: SmsProvider,
     private readonly configService: ConfigService,
   ) {}
 
@@ -91,6 +89,12 @@ export class OtpService {
   }
 
   async issueAndSendOtp(params: IssueOtpParams): Promise<IssueOtpSummary> {
+    if (params.channel !== OtpChannel.EMAIL) {
+      throw new BadRequestException(
+        'Phone OTP verification is handled through Firebase Authentication.',
+      );
+    }
+
     const expiryMinutes = this.getExpiryMinutes();
     const cooldownSeconds = this.getCooldownSeconds();
     const maxPerHour = this.getMaxPerHour();
@@ -127,23 +131,16 @@ export class OtpService {
 
     const purposeLabel = PURPOSE_LABELS[params.purpose];
     try {
-      if (params.channel === OtpChannel.EMAIL) {
-        await this.emailService.sendOtpEmail({
-          to: params.target,
-          code,
-          purposeLabel,
-          expiresInMinutes: expiryMinutes,
-        });
-      } else {
-        await this.smsProvider.sendOtp({
-          to: params.target,
-          code,
-          purposeLabel,
-          expiresInMinutes: expiryMinutes,
-        });
-      }
+      await this.emailService.sendOtpEmail({
+        to: params.target,
+        code,
+        purposeLabel,
+        expiresInMinutes: expiryMinutes,
+        ...(params.actionUrl ? { actionUrl: params.actionUrl } : {}),
+        ...(params.actionLabel ? { actionLabel: params.actionLabel } : {}),
+      });
     } catch (err) {
-      // Remove undelivered OTP rows so failed email/SMS transport does not burn cooldown or hourly quota.
+      // Remove undelivered OTP rows so failed email transport does not burn cooldown or hourly quota.
       await this.otpRepository.delete({ id: record.id });
       throw err;
     }

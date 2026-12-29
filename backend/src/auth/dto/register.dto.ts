@@ -8,6 +8,7 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { OtpChannel } from '../otp-code.entity';
 import {
@@ -49,8 +50,14 @@ export class RegisterDto {
 }
 
 export class CompleteRegistrationDto extends RegisterDto {
+  @ValidateIf((dto: CompleteRegistrationDto) => dto.channel !== OtpChannel.PHONE)
   @Transform(trimValue)
   @IsString({ message: 'OTP must be a string' })
   @Matches(/^\d{6}$/, { message: 'Please enter a valid 6-digit OTP' })
-  otp: string;
+  otp?: string;
+
+  @ValidateIf((dto: CompleteRegistrationDto) => dto.channel === OtpChannel.PHONE)
+  @IsString({ message: 'Firebase phone verification token is required' })
+  @IsNotEmpty({ message: 'Please verify your mobile number OTP first' })
+  firebaseIdToken?: string;
 }
