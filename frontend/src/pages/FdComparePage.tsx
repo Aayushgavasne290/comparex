@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchFdInstitutions } from '../api/fd';
+import { fetchFdInstitutions, trackFdComparison } from '../api/fd';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
 import { BankLogo } from '../components/fd/BankLogo';
 import { AnimeAvatar, getUserAvatar } from '../components/ui/AnimeAvatar';
@@ -88,6 +88,16 @@ export function FdComparePage() {
       durationUnit === 'YEARS' ? Math.round(parsed * 12) : Math.round(parsed);
     return Math.min(Math.max(rawMonths, 1), 120);
   }, [durationInput, durationUnit]);
+
+  useEffect(() => {
+    if (principal <= 0 || durationMonths <= 0) return;
+    const timer = window.setTimeout(() => {
+      trackFdComparison({ principal, durationMonths, category }).catch(() => {
+        // Non-blocking telemetry.
+      });
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [principal, durationMonths, category]);
 
   const offers = useMemo(
     () =>

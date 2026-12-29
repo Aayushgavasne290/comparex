@@ -334,7 +334,7 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
             <>
               <div className="flex flex-col justify-between gap-4 rounded-[20px] border border-emerald-200 bg-gradient-to-r from-emerald-50/60 via-white to-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
                 <div className="flex items-center gap-4">
-                  <BankBadge bankName={bestOffer.bankName} size="lg" />
+                  <BankBadge bankName={bestOffer.bankName} logoPath={bestOffer.bankLogoPath} size="lg" />
                   <div>
                     <div className="flex flex-wrap items-center gap-2.5">
                       <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
@@ -386,7 +386,7 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
                         className="flex items-center gap-3 sm:gap-4"
                       >
                         <div className="flex w-32 shrink-0 items-center gap-2.5 sm:w-40">
-                          <BankBadge bankName={offer.bankName} size="sm" />
+                          <BankBadge bankName={offer.bankName} logoPath={offer.bankLogoPath} size="sm" />
                           <span
                             title={offer.bankName}
                             className="truncate text-xs font-medium text-slate-700 sm:text-sm"
@@ -449,7 +449,7 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
                               <span className="w-6 text-xs font-semibold text-slate-400">
                                 #{index + 1}
                               </span>
-                              <BankBadge bankName={offer.bankName} size="md" />
+                              <BankBadge bankName={offer.bankName} logoPath={offer.bankLogoPath} size="md" />
                               <div>
                                 <p className="font-semibold text-slate-900">
                                   {offer.bankName}
