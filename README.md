@@ -133,12 +133,10 @@ SMTP_USER=your_gmail@gmail.com
 SMTP_PASS=your_16_char_gmail_app_password
 MAIL_FROM=CompareX <your_gmail@gmail.com>
 
-# SMS OTP (Twilio)
-SMS_ENABLED=false
-TWILIO_ACCOUNT_SID=
-TWILIO_AUTH_TOKEN=
-TWILIO_PHONE_NUMBER=
-TWILIO_VERIFY_SERVICE_SID=
+# Phone OTP (Firebase Authentication)
+FIREBASE_PROJECT_ID=your_firebase_project_id
+FIREBASE_CLIENT_EMAIL=
+FIREBASE_PRIVATE_KEY=
 
 # OTP Rules
 OTP_EXPIRY_MINUTES=5
@@ -146,17 +144,22 @@ OTP_RESEND_COOLDOWN_SECONDS=45
 OTP_MAX_PER_HOUR=5
 
 # Hidden Admin Portal & Seeding (keep private)
-ADMIN_BASE_PATH=/secure-admin-portal
-ADMIN_EMAIL=
-ADMIN_PASSWORD=
+ADMIN_BASE_PATH=
+ADMIN1_EMAIL=
+ADMIN1_PASSWORD=
+ADMIN1_NAME=
+ADMIN2_EMAIL=
+ADMIN2_PASSWORD=
+ADMIN2_NAME=
+FRONTEND_ORIGIN=http://localhost:5173
 FRONTEND_ORIGIN=http://localhost:5173
 ```
 
 </details>
 
-### 2. Configuring Gmail App Password & Twilio (Real OTP Delivery)
+### 2. Configuring Gmail App Password & Firebase Phone Authentication (Real OTP Delivery)
 
-CompareX never prints or displays OTPs in the UI, API responses, or server logs. Configure real delivery in `backend/.env`:
+CompareX never prints or displays OTPs in the UI, API responses, or server logs. Configure Email OTP in `backend/.env` and Phone OTP with Firebase Authentication:
 
 #### A. Gmail App Password (Email OTPs)
 1. Enable **2-Step Verification** on the Google account you want to send emails from (**Google Account -> Security -> 2-Step Verification**).
@@ -170,27 +173,30 @@ CompareX never prints or displays OTPs in the UI, API responses, or server logs.
    MAIL_FROM=CompareX <your_gmail@gmail.com>
    ```
 
-#### B. Twilio SMS (Phone OTPs in E.164 Format)
-1. Create or log into a **Twilio Console** account (`https://console.twilio.com`).
-2. Copy your **Account SID** and **Auth Token** from the Twilio Console dashboard.
-3. Buy or claim a **Twilio SMS-capable Phone Number** (for Trial accounts, also verify recipient phone numbers in **Phone Numbers -> Verified Caller IDs**; all numbers must be in E.164 format such as `+919876543210`). Optionally, you can provide a **Verify Service SID** (`TWILIO_VERIFY_SERVICE_SID`) instead of `TWILIO_PHONE_NUMBER`.
-4. Add these variables to `backend/.env`:
+#### B. Firebase Authentication (Phone SMS OTPs in E.164 Format)
+1. Open the **Firebase Console** (`https://console.firebase.google.com`) and create or select a project.
+2. Go to **Authentication -> Get started -> Sign-in method** and enable **Phone**.
+3. Under **Authentication -> Settings -> Authorized domains**, confirm `localhost` (and your production domain when deployed) is listed.
+4. Go to **Project settings -> Your apps -> Add app (`Web`)**, copy your Firebase SDK keys into `frontend/.env` (template at `frontend/.env.example`):
    ```env
-   SMS_ENABLED=true
-   TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-   TWILIO_AUTH_TOKEN=your_twilio_auth_token
-   TWILIO_PHONE_NUMBER=+1XXXXXXXXXX
+   VITE_FIREBASE_API_KEY=your_web_api_key
+   VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+   VITE_FIREBASE_PROJECT_ID=your-project-id
+   VITE_FIREBASE_STORAGE_BUCKET=your-project.firebasestorage.app
+   VITE_FIREBASE_MESSAGING_SENDER_ID=1234567890
+   VITE_FIREBASE_APP_ID=1:1234567890:web:abcdef
    ```
-5. To skip SMS delivery in local development without calling Twilio, set `SMS_ENABLED=false` (logs only `"SMS skipped"` with no OTP).
+5. Set the same `FIREBASE_PROJECT_ID` in `backend/.env` so the NestJS backend can verify Firebase Phone ID tokens via `firebase-admin` (optionally add `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` from a Firebase Service Account JSON).
+6. For automated local QA without consuming real SMS quota, you can also register test phone numbers under **Authentication -> Sign-in method -> Phone -> Phone numbers for testing** in Firebase Console.
 
 ### 3. Run the Backend (Port 3000)
 
-Configure `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env` first (no hardcoded credentials exist in source), then seed the admin and product tables:
+Configure `ADMIN1_EMAIL`, `ADMIN1_PASSWORD`, `ADMIN2_EMAIL`, and `ADMIN2_PASSWORD` in `backend/.env` first (exactly two team admins; no hardcoded credentials exist in source), then seed the admin accounts and product tables:
 
 ```powershell
 cd backend
 npm install
-npm run seed:admin  # Reads ADMIN_EMAIL & ADMIN_PASSWORD from .env
+npm run seed:admin  # Reads ADMIN1_* & ADMIN2_* from .env
 npm run seed:fd     # Seeds FD banks & rate slabs
 npm run seed:loans  # Seeds loan products
 npm run seed:cards  # Seeds credit cards
@@ -204,16 +210,20 @@ cd backend
 npm test
 ```
 
-### 4. Accessing the Hidden Admin Operations Panel
+### 4. Creating the Two Team Admins & Opening the Operations Panel
 
-The public interface intentionally contains **no links, buttons, or references** to the admin panel.
-1. Set `ADMIN_BASE_PATH` (defaults to `/secure-admin-portal`), `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `backend/.env`, plus valid Gmail SMTP settings (`SMTP_*`) so Email OTPs can be delivered.
-2. Run `cd backend && npm run seed:admin` to create or promote the administrator account from `.env`.
-3. Restart `frontend` (`cd frontend && npm run dev`) so Vite reads `ADMIN_BASE_PATH`.
-4. Navigate directly to `http://localhost:5173<ADMIN_BASE_PATH>` (e.g. `http://localhost:5173/secure-admin-portal`) when signed out from any normal `USER` account:
-   - Enter your `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
-   - Enter the 6-digit Email OTP sent to `ADMIN_EMAIL` (5 failed attempts lock for 15 minutes; sessions auto-expire after 30 minutes of inactivity).
-   - Normal signed-in `USER` accounts opening the private URL see a plain `404` page, and any non-admin request to `/api/admin/*` returns `404`.
+The public site contains **no links, buttons, or references** to the admin panel, and the private route path is never documented publicly.
+1. Set `ADMIN_BASE_PATH`, `ADMIN1_EMAIL`, `ADMIN1_PASSWORD`, `ADMIN2_EMAIL`, and `ADMIN2_PASSWORD` in `backend/.env`, along with Gmail SMTP settings (`SMTP_*`) for Email OTP verification.
+2. Seed the two admin accounts from `.env` (no hardcoded credentials exist; passwords use `bcrypt` cost 12):
+   ```powershell
+   cd backend
+   npm run seed:admin
+   ```
+3. Start or restart the frontend (`cd frontend && npm run dev`) so Vite picks up `ADMIN_BASE_PATH`.
+4. Navigate to your configured private `ADMIN_BASE_PATH` route directly in the browser address bar when signed out from any standard `USER` account:
+   - Either of the two team admins can sign in with their email (`ADMIN1_EMAIL` or `ADMIN2_EMAIL`) and password, then enter the 6-digit Email OTP sent to that email.
+   - Repeated failed attempts lock for 15 minutes, and admin sessions time out after 30 minutes of inactivity.
+   - Normal signed-in `USER` accounts visiting the private path and non-admin requests to `/api/admin/*` receive a plain `404`.
 
 ### 5. Run the Frontend (Port 5173)
 
@@ -247,7 +257,7 @@ npm run dev         # Starts app at http://localhost:5173
 <details>
 <summary><strong>Seeded Local Admin Setup</strong></summary>
 
-Admin credentials are never hardcoded. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env` and run `npm run seed:admin` inside `backend/`.
+Admin credentials are never hardcoded. Set `ADMIN1_EMAIL`, `ADMIN1_PASSWORD`, `ADMIN2_EMAIL`, and `ADMIN2_PASSWORD` in `backend/.env` and run `npm run seed:admin` inside `backend/`.
 
 </details>
 
