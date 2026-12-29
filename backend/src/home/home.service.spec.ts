@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { CustomerCategory, FdProduct } from '../fd/fd-product.entity';
 import { HomeService } from './home.service';
+import { SiteSetting } from './site-setting.entity';
 
 describe('HomeService', () => {
   const mockGetMany = jest.fn();
@@ -23,15 +24,23 @@ describe('HomeService', () => {
     query: jest.fn(),
   };
 
+  const mockSiteSettingRepo = {
+    findOne: jest.fn().mockResolvedValue(null),
+    find: jest.fn().mockResolvedValue([]),
+  };
+
   let service: HomeService;
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockSiteSettingRepo.findOne.mockResolvedValue(null);
+    mockSiteSettingRepo.find.mockResolvedValue([]);
     const moduleRef = await Test.createTestingModule({
       providers: [
         HomeService,
         { provide: getRepositoryToken(FdProduct), useValue: mockFdRepo },
         { provide: DataSource, useValue: mockDataSource },
+        { provide: getRepositoryToken(SiteSetting), useValue: mockSiteSettingRepo },
       ],
     }).compile();
 
@@ -98,6 +107,7 @@ describe('HomeService', () => {
       bestCashbackRate: null,
       latestUpdatedAt: null,
       latestVerifiedAt: null,
+      lastVerifiedText: null,
       recentUpdates: [],
     });
   });
@@ -187,5 +197,36 @@ describe('HomeService', () => {
 
     const result = await service.getHighlights();
     expect(result.latestVerifiedAt).toBe(verifiedDate.toISOString());
+    expect(result.lastVerifiedText).toBeNull();
+  });
+
+  it('returns custom lastVerifiedText when configured in site_settings', async () => {
+    mockGetMany.mockResolvedValue([]);
+    mockDataSource.query.mockResolvedValue([{ exists: false }]);
+    mockSiteSettingRepo.find.mockResolvedValue([
+      {
+        key: 'home_last_verified_text',
+        value: 'Verified Dec 2026 by CompareX team',
+      },
+    ]);
+
+    const result = await service.getHighlights();
+    expect(result.lastVerifiedText).toBe('Verified Dec 2026 by CompareX team');
+
+    mockSiteSettingRepo.find.mockResolvedValue([
+      {
+        key: 'site_visibility_config',
+        value: JSON.stringify({
+          maintenanceMode: true,
+          maintenanceMessage: 'Upgrade in progress',
+          tools: {
+            FD: { enabled: false, message: 'FD paused' },
+          },
+        }),
+      },
+    ]);
+    const cfg = await service.getSiteConfig();
+    expect(cfg.visibility.maintenanceMode).toBe(true);
+    expect(cfg.visibility.tools.FD.enabled).toBe(false);
   });
 });
