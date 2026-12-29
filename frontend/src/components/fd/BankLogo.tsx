@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface BankLogoProps {
   src?: string;
@@ -25,14 +26,19 @@ function getInitials(name: string): string {
  */
 export function BankLogo({ src, name, size = 'md' }: BankLogoProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const resolvedSrc = resolveMediaUrl(src);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [src]);
 
   return (
     <div
       className={`flex shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-white shadow-sm ${SIZE_CLASSES[size]}`}
     >
-      {src && !imgFailed ? (
+      {resolvedSrc && !imgFailed ? (
         <img
-          src={src}
+          src={resolvedSrc}
           alt={`${name} official logo`}
           className="h-full w-full object-contain"
           loading="lazy"

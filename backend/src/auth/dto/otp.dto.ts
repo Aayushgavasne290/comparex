@@ -7,6 +7,7 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { OtpChannel } from '../otp-code.entity';
 import {
@@ -27,10 +28,16 @@ export class RequestResetOtpDto {
 }
 
 export class VerifyResetOtpDto extends RequestResetOtpDto {
+  @ValidateIf((dto: VerifyResetOtpDto) => dto.channel !== OtpChannel.PHONE)
   @Transform(trimValue)
   @IsString({ message: 'OTP must be a string' })
   @Matches(/^\d{6}$/, { message: 'Please enter a valid 6-digit OTP' })
-  otp: string;
+  otp?: string;
+
+  @ValidateIf((dto: VerifyResetOtpDto) => dto.channel === OtpChannel.PHONE)
+  @IsString({ message: 'Firebase phone verification token is required' })
+  @IsNotEmpty({ message: 'Please verify your SMS OTP first' })
+  firebaseIdToken?: string;
 }
 
 export class ResetPasswordWithOtpDto extends VerifyResetOtpDto {
@@ -57,8 +64,18 @@ export class RequestVerifyAccountOtpDto {
 }
 
 export class ConfirmVerifyAccountOtpDto extends RequestVerifyAccountOtpDto {
+  @ValidateIf(
+    (dto: ConfirmVerifyAccountOtpDto) => dto.channel !== OtpChannel.PHONE,
+  )
   @Transform(trimValue)
   @IsString({ message: 'OTP must be a string' })
   @Matches(/^\d{6}$/, { message: 'Please enter a valid 6-digit OTP' })
-  otp: string;
+  otp?: string;
+
+  @ValidateIf(
+    (dto: ConfirmVerifyAccountOtpDto) => dto.channel === OtpChannel.PHONE,
+  )
+  @IsString({ message: 'Firebase phone verification token is required' })
+  @IsNotEmpty({ message: 'Please verify your SMS OTP first' })
+  firebaseIdToken?: string;
 }

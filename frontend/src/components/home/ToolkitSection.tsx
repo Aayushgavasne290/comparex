@@ -1,6 +1,8 @@
 import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { HomeHighlights } from '../../api/home';
+import { CompareToolKey } from '../../api/siteConfig';
+import { useSiteConfig } from '../../context/SiteConfigContext';
 import {
   CardsRewardsIllustration,
   FdGrowthIllustration,
@@ -14,6 +16,7 @@ interface ToolkitSectionProps {
 
 interface ToolkitCardConfig {
   id: 'fd' | 'loans' | 'cards';
+  toolKey: CompareToolKey;
   title: string;
   description: string;
   to: string;
@@ -30,6 +33,7 @@ function formatRateText(value: number | null | undefined): string | null {
 }
 
 export function ToolkitSection({ highlights, loading }: ToolkitSectionProps) {
+  const { siteConfig } = useSiteConfig();
   const bestFd = formatRateText(highlights?.bestFdRate);
   const lowestLoan = formatRateText(highlights?.lowestHomeLoanRate);
   const bestCashback = formatRateText(highlights?.bestCashbackRate);
@@ -37,6 +41,7 @@ export function ToolkitSection({ highlights, loading }: ToolkitSectionProps) {
   const cards: ToolkitCardConfig[] = [
     {
       id: 'fd',
+      toolKey: 'FD',
       title: 'Fixed Deposit Comparison',
       description: 'Rank maturity values across leading Indian banks.',
       to: '/fd-compare',
@@ -65,6 +70,7 @@ export function ToolkitSection({ highlights, loading }: ToolkitSectionProps) {
     },
     {
       id: 'loans',
+      toolKey: 'LOANS',
       title: 'Loan & EMI Comparison',
       description: 'Compare EMIs, fees, and total borrowing cost.',
       to: '/loans',
@@ -90,6 +96,7 @@ export function ToolkitSection({ highlights, loading }: ToolkitSectionProps) {
     },
     {
       id: 'cards',
+      toolKey: 'CARDS',
       title: 'Credit Card Benefit Matcher',
       description: 'Find cards that reward the way you spend.',
       to: '/cards',
@@ -129,57 +136,93 @@ export function ToolkitSection({ highlights, loading }: ToolkitSectionProps) {
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">
-        {cards.map((card) => (
-          <Link
-            key={card.id}
-            to={card.to}
-            className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-slate-200/90 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg hover:shadow-slate-900/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] focus-visible:ring-offset-2"
-          >
-            <div className="border-b border-slate-100 bg-white px-3 pt-2">
-              <div className="h-44 w-full overflow-hidden">
-                {card.illustration}
-              </div>
-            </div>
+        {cards.map((card) => {
+          const visibility = siteConfig.visibility.tools[card.toolKey];
+          const enabled = !visibility || visibility.enabled;
 
-            <div className="flex flex-1 flex-col p-6">
-              <div className="flex items-center justify-between">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#155eef] transition-colors group-hover:bg-[#155eef] group-hover:text-white">
-                  {card.icon}
+          if (!enabled) {
+            return (
+              <div
+                key={card.id}
+                className="flex h-full flex-col overflow-hidden rounded-[20px] border border-dashed border-slate-200 bg-slate-50/70 opacity-90 shadow-sm"
+              >
+                <div className="border-b border-slate-100 bg-white/80 px-3 pt-2">
+                  <div className="h-44 w-full overflow-hidden grayscale-[40%]">
+                    {card.illustration}
+                  </div>
                 </div>
-                <span
-                  aria-hidden="true"
-                  className="text-base text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#155eef]"
-                >
-                  →
-                </span>
+                <div className="flex flex-1 flex-col p-6">
+                  <div className="flex items-center justify-between">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-200/70 text-slate-600">
+                      {card.icon}
+                    </div>
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-amber-800">
+                      Coming Soon
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-lg font-bold tracking-tight text-slate-800">
+                    {card.title}
+                  </h3>
+                  <p className="mt-1.5 flex-1 text-sm leading-relaxed text-slate-500">
+                    {visibility.message}
+                  </p>
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <Link
+              key={card.id}
+              to={card.to}
+              className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-slate-200/90 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg hover:shadow-slate-900/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] focus-visible:ring-offset-2"
+            >
+              <div className="border-b border-slate-100 bg-white px-3 pt-2">
+                <div className="h-44 w-full overflow-hidden">
+                  {card.illustration}
+                </div>
               </div>
 
-              <h3 className="mt-5 text-lg font-bold tracking-tight text-slate-900">
-                {card.title}
-              </h3>
-              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-slate-500">
-                {card.description}
-              </p>
-
-              <div className="mt-6 flex items-center justify-between gap-3 pt-1">
-                {loading ? (
+              <div className="flex flex-1 flex-col p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#155eef] transition-colors group-hover:bg-[#155eef] group-hover:text-white">
+                    {card.icon}
+                  </div>
                   <span
-                    aria-label="Loading rate highlight"
-                    className="h-4 w-28 animate-pulse rounded bg-emerald-100"
-                  />
-                ) : (
-                  <span className="text-sm font-semibold text-emerald-700">
-                    {card.statText}
+                    aria-hidden="true"
+                    className="text-base text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#155eef]"
+                  >
+                    →
                   </span>
-                )}
+                </div>
 
-                <span className="inline-flex shrink-0 items-center rounded-full bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-[#155eef] transition-colors group-hover:bg-[#155eef] group-hover:text-white">
-                  Launch Tool →
-                </span>
+                <h3 className="mt-5 text-lg font-bold tracking-tight text-slate-900">
+                  {card.title}
+                </h3>
+                <p className="mt-1.5 flex-1 text-sm leading-relaxed text-slate-500">
+                  {card.description}
+                </p>
+
+                <div className="mt-6 flex items-center justify-between gap-3 pt-1">
+                  {loading ? (
+                    <span
+                      aria-label="Loading rate highlight"
+                      className="h-4 w-28 animate-pulse rounded bg-emerald-100"
+                    />
+                  ) : (
+                    <span className="text-sm font-semibold text-emerald-700">
+                      {card.statText}
+                    </span>
+                  )}
+
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-[#155eef] transition-colors group-hover:bg-[#155eef] group-hover:text-white">
+                    Launch Tool →
+                  </span>
+                </div>
               </div>
-            </div>
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
       </div>
     </section>
   );

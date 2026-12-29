@@ -1,29 +1,50 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  AdminAnalyticsResponse,
   AdminBankRecord,
   AdminCardRecord,
+  AdminComparisonRecord,
   AdminFdRecord,
   AdminLoanRecord,
+  AdminLoginAttemptRecord,
   adminLogout,
+  AdminOtpMetaRecord,
   AdminOverviewStats,
+  AdminSiteSettingRecord,
   AuditLogRecord,
-  downloadAdminCsv,
+  fetchAdminAnalytics,
   fetchAdminAuditLogs,
   fetchAdminBanks,
   fetchAdminCards,
+  fetchAdminComparisonActivity,
   fetchAdminFdProducts,
   fetchAdminLoanProducts,
+  fetchAdminLoginAttempts,
   fetchAdminMe,
+  fetchAdminOtpCodes,
   fetchAdminOverview,
+  fetchAdminSiteSettings,
 } from '../api/admin';
+import { AnnouncementItem, fetchAdminAnnouncements } from '../api/announcements';
 import { AnnouncementsManager } from '../components/admin/AnnouncementsManager';
+import { AdminAnalyticsPanel } from '../components/private/AdminAnalyticsPanel';
 import {
   AdminBanksPanel,
   AdminCardsPanel,
   AdminFdPanel,
   AdminLoansPanel,
+  AdminRewardsPanel,
 } from '../components/private/AdminCatalogPanels';
+import { AdminLoginActivityPanel } from '../components/private/AdminLoginActivityPanel';
 import { AdminLoginView } from '../components/private/AdminLoginView';
+import {
+  AdminAuditLogsPanel,
+  AdminComparisonsPanel,
+  AdminLoginAttemptsPanel,
+  AdminOtpCodesPanel,
+  AdminSiteSettingsPanel,
+} from '../components/private/AdminSystemTables';
+import { AdminUserDetailView } from '../components/private/AdminUserDetailView';
 import { AdminUsersPanel } from '../components/private/AdminUsersPanel';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -32,14 +53,21 @@ import { useAuth } from '../context/AuthContext';
 import { User } from '../types/auth';
 import { NotFoundPage } from './NotFoundPage';
 
-type AdminTab =
+export type AdminSection =
+  | 'ANALYTICS'
   | 'USERS'
+  | 'ACTIVITY'
   | 'BANKS'
   | 'FD'
   | 'LOANS'
   | 'CARDS'
+  | 'REWARDS'
+  | 'AUDIT'
+  | 'COMPARISONS'
   | 'ANNOUNCEMENTS'
-  | 'AUDIT';
+  | 'SITE_SETTINGS'
+  | 'OTP_CODES'
+  | 'LOGIN_ATTEMPTS';
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -61,17 +89,25 @@ export function HiddenPortalPage() {
 
   const [adminUser, setAdminUser] = useState<User | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
-  const [activeTab, setActiveTab] = useState<AdminTab>('USERS');
+  const [activeSection, setActiveSection] = useState<AdminSection>('USERS');
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [idleRemainingSec, setIdleRemainingSec] = useState(
     Math.floor(IDLE_TIMEOUT_MS / 1000),
   );
 
   const [overview, setOverview] = useState<AdminOverviewStats | null>(null);
+  const [analytics, setAnalytics] = useState<AdminAnalyticsResponse | null>(null);
   const [banks, setBanks] = useState<AdminBankRecord[]>([]);
   const [fdProducts, setFdProducts] = useState<AdminFdRecord[]>([]);
   const [loanProducts, setLoanProducts] = useState<AdminLoanRecord[]>([]);
   const [cards, setCards] = useState<AdminCardRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [comparisons, setComparisons] = useState<AdminComparisonRecord[]>([]);
+  const [otpCodes, setOtpCodes] = useState<AdminOtpMetaRecord[]>([]);
+  const [loginAttempts, setLoginAttempts] = useState<AdminLoginAttemptRecord[]>([]);
+  const [siteSettings, setSiteSettings] = useState<AdminSiteSettingRecord[]>([]);
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
 
   // Inject noindex, nofollow meta tag while on private pages.
   useEffect(() => {
@@ -86,20 +122,33 @@ export function HiddenPortalPage() {
 
   const loadConsoleData = useCallback(async () => {
     try {
-      const [ov, bk, fd, ln, cd, lg] = await Promise.all([
-        fetchAdminOverview(),
-        fetchAdminBanks(),
-        fetchAdminFdProducts(),
-        fetchAdminLoanProducts(),
-        fetchAdminCards(),
-        fetchAdminAuditLogs(100),
-      ]);
+      const [ov, an, bk, fd, ln, cd, lg, cp, ot, la, ss, ann] =
+        await Promise.all([
+          fetchAdminOverview(),
+          fetchAdminAnalytics(14),
+          fetchAdminBanks(),
+          fetchAdminFdProducts(),
+          fetchAdminLoanProducts(),
+          fetchAdminCards(),
+          fetchAdminAuditLogs(500),
+          fetchAdminComparisonActivity(500),
+          fetchAdminOtpCodes(500),
+          fetchAdminLoginAttempts(500),
+          fetchAdminSiteSettings(),
+          fetchAdminAnnouncements(),
+        ]);
       setOverview(ov);
+      setAnalytics(an);
       setBanks(bk);
       setFdProducts(fd);
       setLoanProducts(ln);
       setCards(cd);
       setAuditLogs(lg);
+      setComparisons(cp);
+      setOtpCodes(ot);
+      setLoginAttempts(la);
+      setSiteSettings(ss);
+      setAnnouncements(ann);
     } catch {
       // Session expiry will be handled cleanly by sign-out / re-auth.
     }
@@ -136,7 +185,7 @@ export function HiddenPortalPage() {
 
   useEffect(() => {
     if (adminUser) {
-      loadConsoleData();
+      void loadConsoleData();
     }
   }, [adminUser, loadConsoleData]);
 
@@ -145,6 +194,7 @@ export function HiddenPortalPage() {
       await adminLogout();
     } finally {
       setAdminUser(null);
+      setSelectedUserId(null);
     }
   }, []);
 
@@ -168,7 +218,7 @@ export function HiddenPortalPage() {
       const remaining = Math.max(0, Math.floor((deadline - Date.now()) / 1000));
       setIdleRemainingSec(remaining);
       if (remaining === 0) {
-        handleLogout();
+        void handleLogout();
       }
     }, 1000);
 
@@ -198,11 +248,78 @@ export function HiddenPortalPage() {
   const idleMins = Math.floor(idleRemainingSec / 60);
   const idleSecs = idleRemainingSec % 60;
 
+  const sidebarGroups: Array<{
+    heading: string;
+    items: Array<{ id: AdminSection; label: string; badge?: number | string }>;
+  }> = [
+    {
+      heading: 'Overview',
+      items: [{ id: 'ANALYTICS', label: 'Charts & Analytics' }],
+    },
+    {
+      heading: 'Users & Security',
+      items: [
+        { id: 'USERS', label: 'Users (users)', badge: overview?.totalUsers },
+        { id: 'ACTIVITY', label: 'Login Activity' },
+        { id: 'AUDIT', label: 'Audit Log', badge: auditLogs.length },
+        { id: 'OTP_CODES', label: 'OTP Logs (otp_codes)', badge: otpCodes.length },
+        {
+          id: 'LOGIN_ATTEMPTS',
+          label: 'Lockouts',
+          badge: loginAttempts.length,
+        },
+      ],
+    },
+    {
+      heading: 'Financial Data',
+      items: [
+        { id: 'BANKS', label: 'Banks (banks)', badge: banks.length },
+        { id: 'FD', label: 'FD Rates', badge: fdProducts.length },
+        { id: 'LOANS', label: 'Loans & Fees', badge: loanProducts.length },
+        { id: 'CARDS', label: 'Credit Cards', badge: cards.length },
+        { id: 'REWARDS', label: 'Card Rewards', badge: cards.length },
+      ],
+    },
+    {
+      heading: 'Activity & Content',
+      items: [
+        {
+          id: 'COMPARISONS',
+          label: 'Comparisons',
+          badge: comparisons.length,
+        },
+        {
+          id: 'ANNOUNCEMENTS',
+          label: 'Content & Banners',
+          badge: announcements.length,
+        },
+        {
+          id: 'SITE_SETTINGS',
+          label: 'Site Settings Table',
+          badge: siteSettings.length,
+        },
+      ],
+    },
+  ];
+
+  const selectSection = (nextSection: AdminSection) => {
+    setActiveSection(nextSection);
+    setSelectedUserId(null);
+    setSidebarOpen(false);
+  };
+
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 lg:hidden"
+            >
+              Tables
+            </button>
             <CompareXLogo theme="light" size="md" />
             <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white">
               Operations Console
@@ -229,180 +346,214 @@ export function HiddenPortalPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        {overview && (
-          <section aria-label="Overview statistics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <Card className="p-4">
-              <p className="text-xs font-medium text-slate-500">Total Users</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
-                {overview.totalUsers}
-              </p>
-              <p className="mt-1 text-[11px] text-emerald-700">
-                +{overview.newSignupsThisWeek} this week
-              </p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs font-medium text-slate-500">Banks &amp; NBFCs</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
-                {overview.activeBanks} / {overview.totalBanks}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-500">Active / total</p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs font-medium text-slate-500">FD Products</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
-                {overview.activeFdRecords} / {overview.totalFdRecords}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-500">Active / total</p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs font-medium text-slate-500">Loans &amp; Cards</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
-                {overview.activeLoanRecords + overview.activeCardRecords}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-500">
-                {overview.activeLoanRecords} loans · {overview.activeCardRecords} cards active
-              </p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs font-medium text-slate-500">Last Data Update</p>
-              <p className="mt-2 text-sm font-bold text-slate-900">
-                {formatDateTime(overview.lastDataUpdateDate)}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-500">Catalog timestamp</p>
-            </Card>
-          </section>
-        )}
-
-        <nav
-          aria-label="Operations sections"
-          className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm"
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:items-start">
+        <aside
+          aria-label="Database tables navigation"
+          className={`${
+            sidebarOpen ? 'block' : 'hidden'
+          } w-full shrink-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm lg:sticky lg:top-20 lg:block lg:w-64`}
         >
-          {(
-            [
-              ['USERS', 'Users'],
-              ['BANKS', 'Banks'],
-              ['FD', 'FD Rates'],
-              ['LOANS', 'Loans & Fees'],
-              ['CARDS', 'Credit Cards'],
-              ['ANNOUNCEMENTS', 'Announcements'],
-              ['AUDIT', 'Audit Log'],
-            ] as const
-          ).map(([tabId, label]) => (
-            <button
-              key={tabId}
-              type="button"
-              onClick={() => setActiveTab(tabId)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                activeTab === tabId
-                  ? 'bg-[#0f172a] text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-
-        {activeTab === 'USERS' && (
-          <AdminUsersPanel
-            currentAdminId={adminUser.id}
-            onDataChanged={loadConsoleData}
-          />
-        )}
-
-        {activeTab === 'BANKS' && (
-          <AdminBanksPanel banks={banks} onRefresh={loadConsoleData} />
-        )}
-
-        {activeTab === 'FD' && (
-          <AdminFdPanel
-            banks={banks}
-            fdProducts={fdProducts}
-            onRefresh={loadConsoleData}
-          />
-        )}
-
-        {activeTab === 'LOANS' && (
-          <AdminLoansPanel
-            banks={banks}
-            loanProducts={loanProducts}
-            onRefresh={loadConsoleData}
-          />
-        )}
-
-        {activeTab === 'CARDS' && (
-          <AdminCardsPanel
-            banks={banks}
-            cards={cards}
-            onRefresh={loadConsoleData}
-          />
-        )}
-
-        {activeTab === 'ANNOUNCEMENTS' && <AnnouncementsManager />}
-
-        {activeTab === 'AUDIT' && (
-          <Card className="p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  Audit Log ({auditLogs.length})
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Tracks who changed what and when across admin actions.
+          <div className="space-y-4">
+            {sidebarGroups.map((group) => (
+              <div key={group.heading}>
+                <p className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  {group.heading}
                 </p>
+                <div className="mt-1.5 space-y-0.5">
+                  {group.items.map((item) => {
+                    const active = activeSection === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => selectSection(item.id)}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
+                          active
+                            ? 'bg-[#0f172a] text-white'
+                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        }`}
+                      >
+                        <span className="truncate">{item.label}</span>
+                        {item.badge !== undefined && (
+                          <span
+                            className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-[10px] tabular-nums ${
+                              active
+                                ? 'bg-white/15 text-white'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => downloadAdminCsv('audit-logs')}
-                className="rounded-xl px-3.5 py-2 text-xs"
-              >
-                Export Audit CSV
-              </Button>
-            </div>
+            ))}
+          </div>
+        </aside>
 
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[780px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2.5 pr-3 font-semibold">When</th>
-                    <th className="px-3 py-2.5 font-semibold">Actor</th>
-                    <th className="px-3 py-2.5 font-semibold">Action</th>
-                    <th className="px-3 py-2.5 font-semibold">Target</th>
-                    <th className="px-3 py-2.5 font-semibold">Summary</th>
-                    <th className="py-2.5 pl-3 text-right font-semibold">IP</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {auditLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/70">
-                      <td className="py-2.5 pr-3 whitespace-nowrap text-slate-500">
-                        {formatDateTime(log.createdAt)}
-                      </td>
-                      <td className="px-3 py-2.5 font-medium text-slate-800">
-                        {log.actorEmail}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
-                          {log.action}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-600">
-                        {log.entityType}
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-700">{log.summary}</td>
-                      <td className="py-2.5 pl-3 text-right font-mono text-[11px] text-slate-400">
-                        {log.ipAddress || '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        )}
-      </main>
+        <main className="min-w-0 flex-1 space-y-6">
+          {overview && (
+            <section
+              aria-label="Overview statistics"
+              className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6"
+            >
+              <Card className="p-4">
+                <p className="text-xs font-medium text-slate-500">Total Users</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
+                  {overview.totalUsers}
+                </p>
+                <p className="mt-1 text-[11px] text-emerald-700">
+                  +{overview.newSignupsThisWeek} this week
+                </p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-xs font-medium text-slate-500">
+                  Active Users Today
+                </p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-700">
+                  {overview.activeUsersToday}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Signed in today
+                </p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-xs font-medium text-slate-500">
+                  Failed Logins Today
+                </p>
+                <p
+                  className={`mt-1 text-2xl font-bold tabular-nums ${
+                    overview.failedLoginsToday > 0
+                      ? 'text-rose-600'
+                      : 'text-slate-900'
+                  }`}
+                >
+                  {overview.failedLoginsToday}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">Auth failures</p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-xs font-medium text-slate-500">
+                  FD &amp; Bank Records
+                </p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
+                  {overview.activeFdRecords}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Across {overview.activeBanks}/{overview.totalBanks} banks
+                </p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-xs font-medium text-slate-500">
+                  Loans &amp; Cards
+                </p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
+                  {overview.activeLoanRecords + overview.activeCardRecords}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {overview.activeLoanRecords} loans · {overview.activeCardRecords} cards
+                </p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-xs font-medium text-slate-500">
+                  Last Data Update
+                </p>
+                <p className="mt-2 text-sm font-bold text-slate-900">
+                  {formatDateTime(overview.lastDataUpdateDate)}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Catalog timestamp
+                </p>
+              </Card>
+            </section>
+          )}
+
+          {activeSection === 'ANALYTICS' && (
+            <AdminAnalyticsPanel analytics={analytics} />
+          )}
+
+          {activeSection === 'USERS' && selectedUserId && (
+            <AdminUserDetailView
+              userId={selectedUserId}
+              currentAdminId={adminUser.id}
+              onBack={() => setSelectedUserId(null)}
+              onUserDeleted={() => {
+                setSelectedUserId(null);
+                void loadConsoleData();
+              }}
+              onDataChanged={loadConsoleData}
+            />
+          )}
+
+          {activeSection === 'USERS' && !selectedUserId && (
+            <AdminUsersPanel
+              currentAdminId={adminUser.id}
+              onSelectUser={(uid) => setSelectedUserId(uid)}
+              onDataChanged={loadConsoleData}
+            />
+          )}
+
+          {activeSection === 'ACTIVITY' && <AdminLoginActivityPanel />}
+
+          {activeSection === 'BANKS' && (
+            <AdminBanksPanel banks={banks} onRefresh={loadConsoleData} />
+          )}
+
+          {activeSection === 'FD' && (
+            <AdminFdPanel
+              banks={banks}
+              fdProducts={fdProducts}
+              onRefresh={loadConsoleData}
+            />
+          )}
+
+          {activeSection === 'LOANS' && (
+            <AdminLoansPanel
+              banks={banks}
+              loanProducts={loanProducts}
+              onRefresh={loadConsoleData}
+            />
+          )}
+
+          {activeSection === 'CARDS' && (
+            <AdminCardsPanel
+              banks={banks}
+              cards={cards}
+              onRefresh={loadConsoleData}
+            />
+          )}
+
+          {activeSection === 'REWARDS' && <AdminRewardsPanel cards={cards} />}
+
+          {activeSection === 'AUDIT' && (
+            <AdminAuditLogsPanel logs={auditLogs} />
+          )}
+
+          {activeSection === 'COMPARISONS' && (
+            <AdminComparisonsPanel comparisons={comparisons} />
+          )}
+
+          {activeSection === 'ANNOUNCEMENTS' && <AnnouncementsManager />}
+
+          {activeSection === 'SITE_SETTINGS' && (
+            <AdminSiteSettingsPanel
+              settings={siteSettings}
+              announcements={announcements}
+            />
+          )}
+
+          {activeSection === 'OTP_CODES' && (
+            <AdminOtpCodesPanel otpCodes={otpCodes} />
+          )}
+
+          {activeSection === 'LOGIN_ATTEMPTS' && (
+            <AdminLoginAttemptsPanel attempts={loginAttempts} />
+          )}
+        </main>
+      </div>
     </div>
   );
 }

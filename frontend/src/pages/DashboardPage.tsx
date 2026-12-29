@@ -9,11 +9,14 @@ import { ToolkitSection } from '../components/home/ToolkitSection';
 import { Navbar } from '../components/Navbar';
 import { useUserAvatar } from '../components/ui/UserAvatar';
 import { useAuth } from '../context/AuthContext';
+import { useSiteConfig } from '../context/SiteConfigContext';
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const { siteConfig } = useSiteConfig();
   const location = useLocation();
   const { avatarChoice } = useUserAvatar(user?.id);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   const [highlights, setHighlights] = useState<HomeHighlights | null>(null);
   const [loading, setLoading] = useState(true);
@@ -97,9 +100,44 @@ export function DashboardPage() {
 
         <RbiGuidelinesSection />
 
+        {siteConfig.content.faqs.length > 0 && (
+          <section
+            aria-label="Frequently Asked Questions"
+            className="rounded-[20px] border border-slate-200/90 bg-white p-6 shadow-sm sm:p-8"
+          >
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#155eef]">
+              Frequently Asked Questions
+            </p>
+            <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900">
+              Common CompareX questions
+            </h2>
+            <div className="mt-4 divide-y divide-slate-100">
+              {siteConfig.content.faqs.map((faq, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div key={`${faq.question}-${idx}`} className="py-3 first:pt-0 last:pb-0">
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                      className="flex w-full items-center justify-between gap-4 py-1 text-left text-sm font-semibold text-slate-900 hover:text-[#155eef]"
+                    >
+                      <span>{faq.question}</span>
+                      <span className="text-slate-400">{isOpen ? '−' : '+'}</span>
+                    </button>
+                    {isOpen && (
+                      <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                        {faq.answer}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         <footer className="pb-4 pt-1 text-center text-xs text-slate-400">
-          Sample rates for comparison only. Verify final terms with the
-          financial institution.
+          {siteConfig.content.footerDisclaimer}
         </footer>
       </main>
     </div>

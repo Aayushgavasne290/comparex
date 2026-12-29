@@ -9,6 +9,7 @@ export interface LoanOfferItem {
   id: string;
   bankId: string;
   bankName: string;
+  bankLogoPath: string | null;
   officialUrl: string | null;
   loanType: LoanType;
   interestRate: number;
@@ -76,6 +77,7 @@ export class LoansService {
         id: row.id,
         bankId: row.bank.id,
         bankName: row.bank.name,
+        bankLogoPath: row.bank.logoPath ?? null,
         officialUrl: row.bank.officialUrl,
         loanType: row.loanType,
         interestRate: row.interestRate,

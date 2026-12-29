@@ -23,6 +23,7 @@ export interface AdminJwtPayload {
   sub: string;
   sessionType: 'ADMIN';
   bootId: string;
+  sv?: number;
 }
 
 export interface AdminAuthenticatedRequest extends Request {
@@ -76,6 +77,14 @@ export class AdminGuard implements CanActivate {
         throw new NotFoundException('Not Found');
       }
 
+      if (
+        (payload.sv ?? 1) !== (user.sessionVersion ?? 1)
+      ) {
+        this.clearAdminCookie(response);
+        throw new NotFoundException('Not Found');
+      }
+
+      this.usersService.touchLastSeen?.(user.id, user.lastSeen);
       request.user = this.usersService.toSafeUser(user);
 
       // Slide the 30-minute idle timeout window forward on every authenticated request.
@@ -85,6 +94,7 @@ export class AdminGuard implements CanActivate {
             sub: user.id,
             sessionType: 'ADMIN',
             bootId: SERVER_BOOT_ID,
+            sv: user.sessionVersion ?? 1,
           } satisfies AdminJwtPayload,
           { expiresIn: ADMIN_IDLE_JWT_EXPIRY },
         );

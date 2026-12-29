@@ -77,6 +77,9 @@ export class CreditCard {
   @Column({ name: 'official_url', type: 'varchar', nullable: true })
   officialUrl: string | null;
 
+  @Column({ name: 'card_image_url', type: 'varchar', length: 255, nullable: true })
+  cardImageUrl: string | null;
+
   @Column({ type: 'text', nullable: true })
   conditions: string | null;
 

@@ -7,6 +7,7 @@ import {
   fetchAdminAnnouncements,
   updateAnnouncement,
 } from '../../api/announcements';
+import { AdminSiteContentManager } from '../private/AdminSiteContentManager';
 import {
   ANNOUNCEMENT_TYPE_STYLES,
   notifyAnnouncementsUpdated,
@@ -195,7 +196,10 @@ export function AnnouncementsManager() {
         );
 
   return (
-    <Card className="p-6 sm:p-8">
+    <div className="space-y-6">
+      <AdminSiteContentManager />
+
+      <Card className="p-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-[#155eef]">
@@ -468,5 +472,6 @@ export function AnnouncementsManager() {
         )}
       </div>
     </Card>
+    </div>
   );
 }

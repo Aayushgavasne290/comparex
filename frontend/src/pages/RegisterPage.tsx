@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import type { ConfirmationResult } from 'firebase/auth';
 import api from '../api/axios';
 import { AuthLayout } from '../components/AuthLayout';
 import { OtpVerifySection } from '../components/auth/OtpStepForms';
@@ -8,6 +9,7 @@ import { AnimeAvatar, saveUserAvatar } from '../components/ui/AnimeAvatar';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { PasswordToggle } from '../components/ui/PasswordToggle';
+import { PhoneInput } from '../components/ui/PhoneInput';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -17,6 +19,12 @@ import {
   OtpChannelType,
   RequestOtpResponse,
 } from '../types/auth';
+import {
+  clearFirebaseRecaptcha,
+  confirmFirebasePhoneOtp,
+  isFirebasePhoneConfigured,
+  sendFirebasePhoneOtp,
+} from '../utils/firebasePhoneAuth';
 import {
   extractApiErrorMessage,
   normalizePhoneInput,
@@ -51,6 +59,8 @@ export function RegisterPage() {
   const [otpChallenge, setOtpChallenge] = useState<RequestOtpResponse | null>(
     null,
   );
+  const [firebaseConfirmation, setFirebaseConfirmation] =
+    useState<ConfirmationResult | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedAvatar, setSelectedAvatar] = useState<AnimeAvatarId>('akira');
@@ -60,16 +70,36 @@ export function RegisterPage() {
   }
 
   const requestRegistrationOtp = async (): Promise<RequestOtpResponse> => {
+    const normalizedPhone = normalizePhoneInput(phoneNumber);
+    if (channel === 'PHONE' && !isFirebasePhoneConfigured()) {
+      throw new Error(
+        'Firebase Phone Authentication is not configured in frontend/.env. Add your VITE_FIREBASE_* keys or use Send OTP to Email.',
+      );
+    }
+
     const response = await api.post<RequestOtpResponse>(
       '/auth/register/request-otp',
       {
         name: name.trim(),
         email: email.trim().toLowerCase(),
-        phoneNumber: normalizePhoneInput(phoneNumber),
+        phoneNumber: normalizedPhone,
         password,
         channel,
       },
     );
+
+    if (response.data.deliveryMode === 'FIREBASE' || channel === 'PHONE') {
+      const confirmation = await sendFirebasePhoneOtp(normalizedPhone);
+      setFirebaseConfirmation(confirmation);
+      const nextChallenge: RequestOtpResponse = {
+        ...response.data,
+        message: `A 6-digit SMS OTP has been sent to ${response.data.maskedTarget ?? normalizedPhone} via Firebase.`,
+      };
+      setOtpChallenge(nextChallenge);
+      return nextChallenge;
+    }
+
+    setFirebaseConfirmation(null);
     setOtpChallenge(response.data);
     return response.data;
   };
@@ -111,10 +141,34 @@ export function RegisterPage() {
   };
 
   const handleVerifyAndRegister = async (otp: string) => {
+    const normalizedPhone = normalizePhoneInput(phoneNumber);
+    if (channel === 'PHONE') {
+      if (!firebaseConfirmation) {
+        throw new Error(
+          'SMS OTP session expired. Please request a fresh OTP.',
+        );
+      }
+      const firebaseIdToken = await confirmFirebasePhoneOtp(
+        firebaseConfirmation,
+        otp,
+      );
+      await register({
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        phoneNumber: normalizedPhone,
+        password,
+        channel,
+        firebaseIdToken,
+      });
+      setFirebaseConfirmation(null);
+      setStep('SELECT_AVATAR');
+      return;
+    }
+
     await register({
       name: name.trim(),
       email: email.trim().toLowerCase(),
-      phoneNumber: normalizePhoneInput(phoneNumber),
+      phoneNumber: normalizedPhone,
       password,
       channel,
       otp,
@@ -211,6 +265,8 @@ export function RegisterPage() {
           loadingText="Verifying & creating account..."
           secondaryActionLabel="Edit registration details"
           onSecondaryAction={() => {
+            clearFirebaseRecaptcha();
+            setFirebaseConfirmation(null);
             setServerError(null);
             setStep('DETAILS');
           }}
@@ -266,18 +322,16 @@ export function RegisterPage() {
           }}
         />
 
-        <Input
+        <PhoneInput
           id="register-phone"
-          label="Mobile number (E.164)"
-          type="tel"
-          autoComplete="tel"
+          label="Mobile number"
           accent="blue"
           value={phoneNumber}
           error={fieldErrors.phoneNumber}
-          hint="Include country code, e.g. +919876543210."
-          placeholder="+919876543210"
-          onChange={(e) => {
-            setPhoneNumber(e.target.value);
+          hint="Enter 10 digits—+91 is added automatically."
+          placeholder="9876543210"
+          onValueChange={(nextDigits) => {
+            setPhoneNumber(nextDigits);
             if (fieldErrors.phoneNumber) {
               setFieldErrors((prev) => ({ ...prev, phoneNumber: undefined }));
             }

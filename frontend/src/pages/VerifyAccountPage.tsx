@@ -1,12 +1,13 @@
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
+import type { ConfirmationResult } from 'firebase/auth';
 import api from '../api/axios';
 import { OtpVerifySection } from '../components/auth/OtpStepForms';
 import { Navbar } from '../components/Navbar';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
-import { Input } from '../components/ui/Input';
+import { PhoneInput } from '../components/ui/PhoneInput';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -16,7 +17,14 @@ import {
   User,
 } from '../types/auth';
 import {
+  clearFirebaseRecaptcha,
+  confirmFirebasePhoneOtp,
+  isFirebasePhoneConfigured,
+  sendFirebasePhoneOtp,
+} from '../utils/firebasePhoneAuth';
+import {
   extractApiErrorMessage,
+  extractIndianPhoneDigits,
   normalizePhoneInput,
   validatePhoneNumber,
 } from '../utils/validation';
@@ -27,7 +35,9 @@ export function VerifyAccountPage() {
   const [channel, setChannel] = useState<OtpChannelType>(
     user && !user.emailVerified ? 'EMAIL' : 'PHONE',
   );
-  const [phoneInput, setPhoneInput] = useState(user?.phoneNumber ?? '');
+  const [phoneInput, setPhoneInput] = useState(
+    extractIndianPhoneDigits(user?.phoneNumber ?? ''),
+  );
   const [phoneError, setPhoneError] = useState<string | undefined>();
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -35,21 +45,43 @@ export function VerifyAccountPage() {
   const [otpChallenge, setOtpChallenge] = useState<RequestOtpResponse | null>(
     null,
   );
+  const [firebaseConfirmation, setFirebaseConfirmation] =
+    useState<ConfirmationResult | null>(null);
 
   if (!user) {
     return null;
   }
 
   const requestVerificationOtp = async (): Promise<RequestOtpResponse> => {
+    const normalizedPhone = normalizePhoneInput(phoneInput);
+    if (channel === 'PHONE' && !isFirebasePhoneConfigured()) {
+      throw new Error(
+        'Firebase Phone Authentication is not configured in frontend/.env. Add your VITE_FIREBASE_* keys or use Send OTP to Email.',
+      );
+    }
+
     const payload =
       channel === 'EMAIL'
         ? { channel }
-        : { channel, phoneNumber: normalizePhoneInput(phoneInput) };
+        : { channel, phoneNumber: normalizedPhone };
 
     const response = await api.post<RequestOtpResponse>(
       '/auth/verify/request-otp',
       payload,
     );
+
+    if (response.data.deliveryMode === 'FIREBASE' || channel === 'PHONE') {
+      const confirmation = await sendFirebasePhoneOtp(normalizedPhone);
+      setFirebaseConfirmation(confirmation);
+      const nextChallenge: RequestOtpResponse = {
+        ...response.data,
+        message: `A 6-digit SMS OTP has been sent to ${response.data.maskedTarget ?? normalizedPhone} via Firebase.`,
+      };
+      setOtpChallenge(nextChallenge);
+      return nextChallenge;
+    }
+
+    setFirebaseConfirmation(null);
     setOtpChallenge(response.data);
     return response.data;
   };
@@ -80,14 +112,31 @@ export function VerifyAccountPage() {
   };
 
   const handleConfirmOtp = async (otp: string) => {
-    const payload =
-      channel === 'EMAIL'
-        ? { channel, otp }
-        : { channel, otp, phoneNumber: normalizePhoneInput(phoneInput) };
+    const normalizedPhone = normalizePhoneInput(phoneInput);
+    if (channel === 'PHONE') {
+      if (!firebaseConfirmation) {
+        throw new Error(
+          'SMS OTP session expired. Please request a fresh OTP.',
+        );
+      }
+      const firebaseIdToken = await confirmFirebasePhoneOtp(
+        firebaseConfirmation,
+        otp,
+      );
+      const response = await api.post<{ user: User; message: string }>(
+        '/auth/verify/confirm',
+        { channel, phoneNumber: normalizedPhone, firebaseIdToken },
+      );
+      updateCurrentUser(response.data.user);
+      setFirebaseConfirmation(null);
+      setOtpChallenge(null);
+      setSuccessMessage(response.data.message);
+      return;
+    }
 
     const response = await api.post<{ user: User; message: string }>(
       '/auth/verify/confirm',
-      payload,
+      { channel, otp },
     );
     updateCurrentUser(response.data.user);
     setOtpChallenge(null);
@@ -98,7 +147,8 @@ export function VerifyAccountPage() {
     channel === 'EMAIL'
       ? Boolean(user.emailVerified)
       : Boolean(user.phoneVerified) &&
-        normalizePhoneInput(phoneInput) === (user.phoneNumber ?? '');
+        normalizePhoneInput(phoneInput) ===
+          normalizePhoneInput(user.phoneNumber ?? '');
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900">
@@ -147,7 +197,9 @@ export function VerifyAccountPage() {
               <div>
                 <dt className="text-xs text-slate-500">Mobile number</dt>
                 <dd className="font-semibold text-slate-900">
-                  {user.phoneNumber ?? 'Not added yet'}
+                  {user.phoneNumber
+                    ? normalizePhoneInput(user.phoneNumber)
+                    : 'Not added yet'}
                 </dd>
               </div>
               <span
@@ -179,6 +231,8 @@ export function VerifyAccountPage() {
                 loadingText="Verifying..."
                 secondaryActionLabel="Choose another method"
                 onSecondaryAction={() => {
+                  clearFirebaseRecaptcha();
+                  setFirebaseConfirmation(null);
                   setOtpChallenge(null);
                   setServerError(null);
                 }}
@@ -201,18 +255,16 @@ export function VerifyAccountPage() {
                 />
 
                 {channel === 'PHONE' && (
-                  <Input
+                  <PhoneInput
                     id="verify-phone"
-                    label="Mobile number (E.164)"
-                    type="tel"
-                    autoComplete="tel"
+                    label="Mobile number"
                     accent="blue"
                     value={phoneInput}
                     error={phoneError}
-                    hint="Include country code, e.g. +919876543210."
-                    placeholder="+919876543210"
-                    onChange={(e) => {
-                      setPhoneInput(e.target.value);
+                    hint="Enter 10 digits—+91 is added automatically."
+                    placeholder="9876543210"
+                    onValueChange={(nextDigits) => {
+                      setPhoneInput(nextDigits);
                       if (phoneError) setPhoneError(undefined);
                     }}
                   />

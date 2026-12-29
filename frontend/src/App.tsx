@@ -1,7 +1,9 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { MaintenanceGate, ToolGate } from './components/SiteGate';
 import { AuthProvider } from './context/AuthContext';
+import { SiteConfigProvider } from './context/SiteConfigContext';
 import { AiAssistantPage } from './pages/AiAssistantPage';
 import { CardComparePage } from './pages/CardComparePage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -23,57 +25,104 @@ const HiddenPortalPage = lazy(() =>
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/fd-compare" element={<FdComparePage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+      <SiteConfigProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route
+              path="/login"
+              element={
+                <MaintenanceGate>
+                  <LoginPage />
+                </MaintenanceGate>
+              }
+            />
+            <Route
+              path="/fd-compare"
+              element={
+                <MaintenanceGate>
+                  <ToolGate tool="FD">
+                    <FdComparePage />
+                  </ToolGate>
+                </MaintenanceGate>
+              }
+            />
+            <Route
+              path="/forgot-password"
+              element={
+                <MaintenanceGate>
+                  <ForgotPasswordPage />
+                </MaintenanceGate>
+              }
+            />
+            <Route
+              path="/register"
+              element={
+                <MaintenanceGate>
+                  <RegisterPage />
+                </MaintenanceGate>
+              }
+            />
 
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <DashboardPage />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/dashboard"
+              element={
+                <MaintenanceGate>
+                  <ProtectedRoute>
+                    <DashboardPage />
+                  </ProtectedRoute>
+                </MaintenanceGate>
+              }
+            />
 
-          <Route
-            path="/verify-account"
-            element={
-              <ProtectedRoute>
-                <VerifyAccountPage />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/verify-account"
+              element={
+                <MaintenanceGate>
+                  <ProtectedRoute>
+                    <VerifyAccountPage />
+                  </ProtectedRoute>
+                </MaintenanceGate>
+              }
+            />
 
-          <Route
-            path="/ai-assistant"
-            element={
-              <ProtectedRoute>
-                <AiAssistantPage />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/ai-assistant"
+              element={
+                <MaintenanceGate>
+                  <ToolGate tool="AI_ASSISTANT">
+                    <ProtectedRoute>
+                      <AiAssistantPage />
+                    </ProtectedRoute>
+                  </ToolGate>
+                </MaintenanceGate>
+              }
+            />
 
-          <Route
-            path="/loans"
-            element={
-              <ProtectedRoute>
-                <LoanComparePage />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/loans"
+              element={
+                <MaintenanceGate>
+                  <ToolGate tool="LOANS">
+                    <ProtectedRoute>
+                      <LoanComparePage />
+                    </ProtectedRoute>
+                  </ToolGate>
+                </MaintenanceGate>
+              }
+            />
 
-          <Route
-            path="/cards"
-            element={
-              <ProtectedRoute>
-                <CardComparePage />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/cards"
+              element={
+                <MaintenanceGate>
+                  <ToolGate tool="CARDS">
+                    <ProtectedRoute>
+                      <CardComparePage />
+                    </ProtectedRoute>
+                  </ToolGate>
+                </MaintenanceGate>
+              }
+            />
 
           <Route
             path={PRIVATE_PORTAL_PATH}
@@ -105,10 +154,11 @@ export function App() {
             }
           />
 
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </BrowserRouter>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </BrowserRouter>
+      </SiteConfigProvider>
     </AuthProvider>
   );
 }

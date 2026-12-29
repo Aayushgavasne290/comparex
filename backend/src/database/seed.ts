@@ -5,71 +5,118 @@ import { AppModule } from '../app.module';
 import { UserRole } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 
-const BCRYPT_SALT_ROUNDS = 10;
+const BCRYPT_SALT_ROUNDS = 12;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const ADMIN_NAME = 'CompareX Admin';
 
-async function seedAdmin(): Promise<void> {
+interface SeedAdminConfig {
+  label: string;
+  emailKey: 'ADMIN1_EMAIL' | 'ADMIN2_EMAIL';
+  passwordKey: 'ADMIN1_PASSWORD' | 'ADMIN2_PASSWORD';
+  nameKey: 'ADMIN1_NAME' | 'ADMIN2_NAME';
+  defaultName: string;
+}
+
+const ADMIN_SLOTS: SeedAdminConfig[] = [
+  {
+    label: 'Admin 1',
+    emailKey: 'ADMIN1_EMAIL',
+    passwordKey: 'ADMIN1_PASSWORD',
+    nameKey: 'ADMIN1_NAME',
+    defaultName: 'CompareX Admin 1',
+  },
+  {
+    label: 'Admin 2',
+    emailKey: 'ADMIN2_EMAIL',
+    passwordKey: 'ADMIN2_PASSWORD',
+    nameKey: 'ADMIN2_NAME',
+    defaultName: 'CompareX Admin 2',
+  },
+];
+
+function validatePassword(key: string, password: string | undefined): string {
+  if (
+    !password ||
+    password.length < 8 ||
+    !/^(?=.*[A-Za-z])(?=.*\d).+$/.test(password)
+  ) {
+    throw new Error(
+      `${key} is missing or too weak in backend/.env (minimum 8 chars with letters and numbers).`,
+    );
+  }
+  return password;
+}
+
+async function seedAdmins(): Promise<void> {
   const app = await NestFactory.createApplicationContext(AppModule);
 
   try {
     const configService = app.get(ConfigService);
-    const adminEmail = configService
-      .get<string>('ADMIN_EMAIL')
-      ?.trim()
-      .toLowerCase();
-    const adminPassword = configService.get<string>('ADMIN_PASSWORD');
+    const resolvedAdmins = ADMIN_SLOTS.map((slot) => {
+      const email = configService
+        .get<string>(slot.emailKey)
+        ?.trim()
+        .toLowerCase();
 
-    if (!adminEmail || !EMAIL_REGEX.test(adminEmail)) {
-      throw new Error(
-        'ADMIN_EMAIL is missing or invalid in backend/.env. Set a valid email before running npm run seed:admin.',
+      if (!email || !EMAIL_REGEX.test(email)) {
+        throw new Error(
+          `${slot.emailKey} is missing or invalid in backend/.env. Set both ADMIN1_EMAIL/ADMIN1_PASSWORD and ADMIN2_EMAIL/ADMIN2_PASSWORD before running npm run seed:admin.`,
+        );
+      }
+
+      const password = validatePassword(
+        slot.passwordKey,
+        configService.get<string>(slot.passwordKey),
       );
-    }
+      const configuredName = configService.get<string>(slot.nameKey)?.trim();
+      const name = configuredName || slot.defaultName;
 
-    if (
-      !adminPassword ||
-      adminPassword.length < 8 ||
-      !/^(?=.*[A-Za-z])(?=.*\d).+$/.test(adminPassword)
-    ) {
+      return { ...slot, email, password, name };
+    });
+
+    if (resolvedAdmins[0].email === resolvedAdmins[1].email) {
       throw new Error(
-        'ADMIN_PASSWORD is missing or too weak in backend/.env (minimum 8 chars with letters and numbers).',
+        'ADMIN1_EMAIL and ADMIN2_EMAIL must be two distinct email addresses.',
       );
     }
 
     const usersService = app.get(UsersService);
-    const existingAdmin = await usersService.findByEmail(adminEmail);
-    const passwordHash = await bcrypt.hash(adminPassword, BCRYPT_SALT_ROUNDS);
+    const allowedEmails = resolvedAdmins.map((a) => a.email);
+    await usersService.demoteAdminsOutsideSet(allowedEmails);
 
-    if (existingAdmin) {
-      await usersService.updateAdminAccount(existingAdmin.id, {
-        passwordHash,
-        role: UserRole.ADMIN,
-        emailVerified: true,
-        isBlocked: false,
-      });
-      console.log(`Updated admin account from .env: ${adminEmail}`);
-      return;
+    for (const admin of resolvedAdmins) {
+      const existing = await usersService.findByEmail(admin.email);
+      const passwordHash = await bcrypt.hash(admin.password, BCRYPT_SALT_ROUNDS);
+
+      if (existing) {
+        await usersService.updateAdminAccount(existing.id, {
+          name: admin.name,
+          passwordHash,
+          role: UserRole.ADMIN,
+          emailVerified: true,
+          isBlocked: false,
+        });
+        console.log(`Updated ${admin.label} from .env: ${admin.email}`);
+      } else {
+        const created = await usersService.create({
+          name: admin.name,
+          email: admin.email,
+          passwordHash,
+          emailVerified: true,
+          role: UserRole.ADMIN,
+        });
+        console.log(
+          `Seeded ${admin.label}: ${created.email} (role: ${created.role})`,
+        );
+      }
     }
-
-    const createdAdmin = await usersService.create({
-      name: ADMIN_NAME,
-      email: adminEmail,
-      passwordHash,
-      emailVerified: true,
-      role: UserRole.ADMIN,
-    });
-
-    console.log(
-      `Seeded admin user: ${createdAdmin.email} (role: ${createdAdmin.role})`,
-    );
   } finally {
     await app.close();
   }
 }
 
-seedAdmin().catch((error) => {
+seedAdmins().catch((error) => {
   console.error(
-    'Failed to seed admin user:',
+    'Failed to seed admin accounts:',
     error instanceof Error ? error.message : error,
   );
   process.exit(1);

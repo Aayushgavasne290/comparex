@@ -103,4 +103,30 @@ describe('JwtAuthGuard', () => {
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
   });
+
+  it('rejects token with stale sessionVersion after admin force logout', async () => {
+    mockJwtService.verifyAsync.mockResolvedValue({
+      sub: 'user-1',
+      role: UserRole.USER,
+      rememberMe: true,
+      sv: 1,
+    });
+    mockUsersService.findById.mockResolvedValue({
+      id: 'user-1',
+      name: 'Aarav',
+      email: 'aarav@example.com',
+      role: UserRole.USER,
+      sessionVersion: 2,
+    } as never);
+
+    const { context, clearCookie } = createContext('revoked-token');
+
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      UnauthorizedException,
+    );
+    expect(clearCookie).toHaveBeenCalledWith(
+      ACCESS_TOKEN_COOKIE,
+      expect.objectContaining({ httpOnly: true, path: '/' }),
+    );
+  });
 });

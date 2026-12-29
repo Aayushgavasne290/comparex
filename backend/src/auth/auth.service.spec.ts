@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -8,6 +9,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+import { FirebaseAuthService } from '../notifications/firebase-auth.service';
 import { User, UserRole } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { SERVER_BOOT_ID, THIRTY_DAYS_JWT_EXPIRY } from './auth-session';
@@ -22,11 +24,22 @@ jest.mock('bcrypt', () => ({
   compare: jest.fn(),
 }));
 
+jest.mock('firebase-admin/app', () => ({
+  getApps: jest.fn(() => []),
+  initializeApp: jest.fn(),
+  cert: jest.fn(),
+}));
+
+jest.mock('firebase-admin/auth', () => ({
+  getAuth: jest.fn(() => ({ verifyIdToken: jest.fn() })),
+}));
+
 describe('AuthService', () => {
   let authService: AuthService;
   let usersService: jest.Mocked<UsersService>;
   let jwtService: jest.Mocked<JwtService>;
   let otpService: jest.Mocked<OtpService>;
+  let firebaseAuthService: jest.Mocked<FirebaseAuthService>;
 
   const mockDate = new Date('2026-12-05T10:00:00.000Z');
 
@@ -81,12 +94,18 @@ describe('AuthService', () => {
       verifyOtp: jest.fn().mockResolvedValue({ id: 'otp-1' }),
     };
 
+    const mockFirebaseAuthService = {
+      isConfigured: jest.fn().mockReturnValue(true),
+      verifyPhoneIdToken: jest.fn().mockResolvedValue('+919876543210'),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: UsersService, useValue: mockUsersService },
         { provide: JwtService, useValue: mockJwtService },
         { provide: OtpService, useValue: mockOtpService },
+        { provide: FirebaseAuthService, useValue: mockFirebaseAuthService },
       ],
     }).compile();
 
@@ -94,12 +113,13 @@ describe('AuthService', () => {
     usersService = module.get(UsersService);
     jwtService = module.get(JwtService);
     otpService = module.get(OtpService);
+    firebaseAuthService = module.get(FirebaseAuthService);
 
     jest.clearAllMocks();
   });
 
   describe('registration OTPs & register', () => {
-    it('issues OTP on selected channel without returning any OTP field', async () => {
+    it('prepares Firebase SMS OTP flow for phone signup without returning any OTP field', async () => {
       usersService.findByEmail.mockResolvedValue(null);
       usersService.findByPhoneNumber.mockResolvedValue(null);
 
@@ -114,17 +134,54 @@ describe('AuthService', () => {
         '10.0.0.1',
       );
 
-      expect(otpService.issueAndSendOtp).toHaveBeenCalledWith({
-        userId: null,
-        purpose: OtpPurpose.SIGNUP,
-        channel: OtpChannel.PHONE,
-        target: '+919876543210',
-        requestIp: '10.0.0.1',
-      });
+      expect(firebaseAuthService.isConfigured).toHaveBeenCalled();
+      expect(otpService.issueAndSendOtp).not.toHaveBeenCalled();
       expect(result).not.toHaveProperty('devEmailOtp');
       expect(result).not.toHaveProperty('devPhoneOtp');
       expect(result).not.toHaveProperty('devOtp');
       expect(result.channel).toBe(OtpChannel.PHONE);
+      expect(result.deliveryMode).toBe('FIREBASE');
+    });
+
+    it('issues backend email OTP for email signup', async () => {
+      usersService.findByEmail.mockResolvedValue(null);
+      usersService.findByPhoneNumber.mockResolvedValue(null);
+
+      const result = await authService.requestRegistrationOtp(
+        {
+          name: 'Aarav Sharma',
+          email: 'aarav@example.com',
+          phoneNumber: '+91 98765 43210',
+          password: 'Password123',
+          channel: OtpChannel.EMAIL,
+        },
+        '10.0.0.1',
+      );
+
+      expect(otpService.issueAndSendOtp).toHaveBeenCalledWith({
+        userId: null,
+        purpose: OtpPurpose.SIGNUP,
+        channel: OtpChannel.EMAIL,
+        target: 'aarav@example.com',
+        requestIp: '10.0.0.1',
+      });
+      expect(result.deliveryMode).toBe('EMAIL');
+    });
+
+    it('throws ServiceUnavailableException on phone signup when Firebase is unconfigured', async () => {
+      usersService.findByEmail.mockResolvedValue(null);
+      usersService.findByPhoneNumber.mockResolvedValue(null);
+      firebaseAuthService.isConfigured.mockReturnValue(false);
+
+      await expect(
+        authService.requestRegistrationOtp({
+          name: 'Aarav Sharma',
+          email: 'aarav@example.com',
+          phoneNumber: '+919876543210',
+          password: 'Password123',
+          channel: OtpChannel.PHONE,
+        }),
+      ).rejects.toThrow(ServiceUnavailableException);
     });
 
     it('throws ConflictException when mobile number already exists', async () => {
@@ -165,7 +222,7 @@ describe('AuthService', () => {
         code: '111222',
         consume: true,
       });
-      expect(bcrypt.hash).toHaveBeenCalledWith('Password123', 10);
+      expect(bcrypt.hash).toHaveBeenCalledWith('Password123', 12);
       expect(usersService.create).toHaveBeenCalledWith({
         name: 'Aarav Sharma',
         email: 'aarav@example.com',
@@ -191,12 +248,46 @@ describe('AuthService', () => {
           email: 'aarav@example.com',
           phoneNumber: '+919876543210',
           password: 'Password123',
-          channel: OtpChannel.PHONE,
+          channel: OtpChannel.EMAIL,
           otp: '999999',
         }),
       ).rejects.toThrow(BadRequestException);
 
       expect(usersService.create).not.toHaveBeenCalled();
+    });
+
+    it('creates verified phone user using Firebase ID token on PHONE signup', async () => {
+      const createdUser = createMockUser({
+        emailVerified: false,
+        phoneVerified: true,
+      });
+      usersService.findByEmail.mockResolvedValue(null);
+      usersService.findByPhoneNumber.mockResolvedValue(null);
+      (bcrypt.hash as jest.Mock).mockResolvedValue('$2b$10$hashedpassword');
+      usersService.create.mockResolvedValue(createdUser);
+      jwtService.signAsync.mockResolvedValue('firebase-signup-jwt');
+
+      const result = await authService.register({
+        name: 'Aarav Sharma',
+        email: 'aarav@example.com',
+        phoneNumber: '+919876543210',
+        password: 'Password123',
+        channel: OtpChannel.PHONE,
+        firebaseIdToken: 'valid-firebase-token',
+      });
+
+      expect(firebaseAuthService.verifyPhoneIdToken).toHaveBeenCalledWith(
+        'valid-firebase-token',
+        '+919876543210',
+      );
+      expect(usersService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          emailVerified: false,
+          phoneVerified: true,
+          role: UserRole.USER,
+        }),
+      );
+      expect(result.accessToken).toBe('firebase-signup-jwt');
     });
 
     it('always enforces USER role even if an injected payload includes ADMIN', async () => {
@@ -290,6 +381,7 @@ describe('AuthService', () => {
           role: UserRole.ADMIN,
           rememberMe: false,
           bootId: SERVER_BOOT_ID,
+          sv: 1,
         },
         undefined,
       );
@@ -313,6 +405,7 @@ describe('AuthService', () => {
           sub: 'user-uuid-123',
           role: UserRole.USER,
           rememberMe: true,
+          sv: 1,
         },
         { expiresIn: THIRTY_DAYS_JWT_EXPIRY },
       );
@@ -379,7 +472,7 @@ describe('AuthService', () => {
   });
 
   describe('account verification OTP flow', () => {
-    it('sends verification OTP to unverified phone and updates phoneVerified flag', async () => {
+    it('prepares Firebase SMS OTP flow and updates phoneVerified via Firebase ID token', async () => {
       const user = createMockUser({ phoneNumber: null, phoneVerified: false });
       const verifiedUser = createMockUser({
         phoneNumber: '+919876543210',
@@ -389,26 +482,25 @@ describe('AuthService', () => {
       usersService.findByPhoneNumber.mockResolvedValue(null);
       usersService.markVerified.mockResolvedValue(verifiedUser);
 
-      await authService.requestAccountVerificationOtp(
+      const reqRes = await authService.requestAccountVerificationOtp(
         user.id,
         { channel: OtpChannel.PHONE, phoneNumber: '+919876543210' },
         '10.0.0.5',
       );
 
-      expect(otpService.issueAndSendOtp).toHaveBeenCalledWith({
-        userId: user.id,
-        purpose: OtpPurpose.VERIFY_ACCOUNT,
-        channel: OtpChannel.PHONE,
-        target: '+919876543210',
-        requestIp: '10.0.0.5',
-      });
+      expect(firebaseAuthService.isConfigured).toHaveBeenCalled();
+      expect(reqRes.deliveryMode).toBe('FIREBASE');
 
       const confirmRes = await authService.confirmAccountVerification(user.id, {
         channel: OtpChannel.PHONE,
         phoneNumber: '+919876543210',
-        otp: '445566',
+        firebaseIdToken: 'firebase-verify-token',
       });
 
+      expect(firebaseAuthService.verifyPhoneIdToken).toHaveBeenCalledWith(
+        'firebase-verify-token',
+        '+919876543210',
+      );
       expect(usersService.markVerified).toHaveBeenCalledWith(user.id, {
         phoneVerified: true,
         phoneNumber: '+919876543210',

@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import type { ConfirmationResult } from 'firebase/auth';
 import api from '../api/axios';
 import { AuthLayout } from '../components/AuthLayout';
 import {
@@ -13,6 +14,10 @@ import { PasswordToggle } from '../components/ui/PasswordToggle';
 import { useAuth } from '../context/AuthContext';
 import { OtpChannelType, RequestOtpResponse } from '../types/auth';
 import {
+  clearFirebaseRecaptcha,
+  confirmFirebasePhoneOtp,
+} from '../utils/firebasePhoneAuth';
+import {
   extractApiErrorMessage,
   validateRegisterPassword,
 } from '../utils/validation';
@@ -22,14 +27,34 @@ type ResetStep = 'REQUEST' | 'VERIFY_OTP' | 'NEW_PASSWORD' | 'DONE';
 export function ForgotPasswordPage() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [step, setStep] = useState<ResetStep>('REQUEST');
-  const [channel, setChannel] = useState<OtpChannelType>('EMAIL');
-  const [identifier, setIdentifier] = useState('');
-  const [otpChallenge, setOtpChallenge] = useState<RequestOtpResponse | null>(
-    null,
+  const initialEmailParam = (searchParams.get('email') ?? '').trim().toLowerCase();
+  const startsFromResetLink =
+    Boolean(initialEmailParam) && searchParams.get('step') === 'otp';
+
+  const [step, setStep] = useState<ResetStep>(
+    startsFromResetLink ? 'VERIFY_OTP' : 'REQUEST',
   );
+  const [channel, setChannel] = useState<OtpChannelType>('EMAIL');
+  const [identifier, setIdentifier] = useState(
+    startsFromResetLink ? initialEmailParam : '',
+  );
+  const [otpChallenge, setOtpChallenge] = useState<RequestOtpResponse | null>(
+    startsFromResetLink
+      ? {
+          message: `Enter the 6-digit verification code sent to ${initialEmailParam}.`,
+          channel: 'EMAIL',
+          deliveryMode: 'EMAIL',
+          expiresInSeconds: 300,
+          cooldownSeconds: 45,
+        }
+      : null,
+  );
+  const [firebaseConfirmation, setFirebaseConfirmation] =
+    useState<ConfirmationResult | null>(null);
   const [verifiedOtp, setVerifiedOtp] = useState('');
+  const [verifiedFirebaseToken, setVerifiedFirebaseToken] = useState('');
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -44,6 +69,24 @@ export function ForgotPasswordPage() {
   }
 
   const handleVerifyOtp = async (otp: string) => {
+    if (channel === 'PHONE') {
+      if (!firebaseConfirmation) {
+        throw new Error(
+          'SMS OTP session expired. Please request a fresh OTP.',
+        );
+      }
+      const idToken = await confirmFirebasePhoneOtp(firebaseConfirmation, otp);
+      await api.post('/auth/password/verify-otp', {
+        identifier,
+        channel,
+        firebaseIdToken: idToken,
+      });
+      setVerifiedFirebaseToken(idToken);
+      setFirebaseConfirmation(null);
+      setStep('NEW_PASSWORD');
+      return;
+    }
+
     await api.post('/auth/password/verify-otp', { identifier, channel, otp });
     setVerifiedOtp(otp);
     setStep('NEW_PASSWORD');
@@ -68,7 +111,9 @@ export function ForgotPasswordPage() {
       await api.post('/auth/password/reset', {
         identifier,
         channel,
-        otp: verifiedOtp,
+        ...(channel === 'PHONE'
+          ? { firebaseIdToken: verifiedFirebaseToken }
+          : { otp: verifiedOtp }),
         newPassword,
       });
       setStep('DONE');
@@ -112,10 +157,11 @@ export function ForgotPasswordPage() {
         <OtpRequestForm
           submitLabel="Send Reset OTP"
           loadingText="Sending OTP..."
-          onSent={(result, normalized, chosenChannel) => {
+          onSent={(result, normalized, chosenChannel, confirmation) => {
             setChannel(chosenChannel);
             setIdentifier(normalized);
             setOtpChallenge(result);
+            setFirebaseConfirmation(confirmation ?? null);
             setStep('VERIFY_OTP');
           }}
         />
@@ -129,7 +175,10 @@ export function ForgotPasswordPage() {
           submitLabel="Verify OTP"
           loadingText="Verifying OTP..."
           onResent={setOtpChallenge}
+          onFirebaseConfirmationChange={setFirebaseConfirmation}
           onChangeTarget={() => {
+            clearFirebaseRecaptcha();
+            setFirebaseConfirmation(null);
             setOtpChallenge(null);
             setStep('REQUEST');
           }}

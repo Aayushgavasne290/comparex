@@ -341,7 +341,7 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
         <>
           <div className="flex flex-col justify-between gap-4 rounded-[20px] border border-emerald-200 bg-gradient-to-r from-emerald-50/60 via-white to-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
             <div className="flex items-center gap-4">
-              <BankBadge bankName={bestCard.bankName} size="lg" />
+              <BankBadge bankName={bestCard.bankName} logoPath={bestCard.bankLogoPath} size="lg" />
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
@@ -484,7 +484,7 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
                     className="flex items-center gap-3 sm:gap-4"
                   >
                     <div className="flex w-36 shrink-0 items-center gap-2.5 sm:w-44">
-                      <BankBadge bankName={card.bankName} size="sm" />
+                      <BankBadge bankName={card.bankName} logoPath={card.bankLogoPath} size="sm" />
                       <span
                         title={card.cardName}
                         className="truncate text-xs font-medium text-slate-700 sm:text-sm"
@@ -548,6 +548,8 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
                       <td className="py-4 pl-6 pr-3">
                         <CardPreviewBadge
                           bankName={card.bankName}
+                          bankLogoPath={card.bankLogoPath}
+                          cardImageUrl={card.cardImageUrl}
                           cardName={card.cardName}
                           tierLabel={card.tierLabel}
                           theme={card.cardTheme}
@@ -558,7 +560,7 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
                           <span className="w-6 text-xs font-semibold text-slate-400">
                             #{index + 1}
                           </span>
-                          <BankBadge bankName={card.bankName} size="md" />
+                          <BankBadge bankName={card.bankName} logoPath={card.bankLogoPath} size="md" />
                           <div>
                             <p className="font-semibold text-slate-900">
                               {card.cardName}

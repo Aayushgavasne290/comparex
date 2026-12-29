@@ -19,5 +19,6 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 
-# Local AI sync
+# Local uploaded media & AI sync
+backend/uploads/
 HANDOFF.md

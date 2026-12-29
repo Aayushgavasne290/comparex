@@ -1,7 +1,10 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import * as cookieParser from 'cookie-parser';
+import * as express from 'express';
 import helmet from 'helmet';
+import * as fs from 'fs';
+import * as path from 'path';
 import { AppModule } from './app.module';
 
 async function bootstrap(): Promise<void> {
@@ -15,6 +18,18 @@ async function bootstrap(): Promise<void> {
 
   // Parse incoming cookies so auth guards can read httpOnly session cookies.
   app.use(cookieParser());
+
+  // Serve admin-uploaded PNG/JPG/WebP bank logos and card images safely.
+  const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+  fs.mkdirSync(path.join(uploadsRoot, 'media'), { recursive: true });
+  app.use(
+    '/uploads',
+    express.static(uploadsRoot, {
+      setHeaders: (res) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+      },
+    }),
+  );
 
   // Allow requests with credentials (cookies) from local Vite dev ports.
   app.enableCors({

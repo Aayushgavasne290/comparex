@@ -21,6 +21,7 @@ export interface JwtPayload {
   role: UserRole;
   rememberMe?: boolean;
   bootId?: string;
+  sv?: number;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -63,7 +64,15 @@ export class JwtAuthGuard implements CanActivate {
         throw new UnauthorizedException('User account is inactive or unavailable');
       }
 
+      if (
+        (payload.sv ?? 1) !== (user.sessionVersion ?? 1)
+      ) {
+        this.clearStaleCookie(response);
+        throw new UnauthorizedException('Session was signed out by an administrator');
+      }
+
       // Attach safe user object (no passwordHash) to the request for controllers/guards.
+      this.usersService.touchLastSeen?.(user.id, user.lastSeen);
       request.user = this.usersService.toSafeUser(user);
       return true;
     } catch {

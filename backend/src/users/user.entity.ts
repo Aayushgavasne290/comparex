@@ -74,6 +74,21 @@ export class User {
   @Column({ name: 'blocked_at', type: 'timestamp', nullable: true })
   blockedAt: Date | null;
 
+  @Column({ name: 'last_login', type: 'timestamp', nullable: true })
+  lastLogin: Date | null;
+
+  @Column({ name: 'last_seen', type: 'timestamp', nullable: true })
+  lastSeen: Date | null;
+
+  @Column({ name: 'total_logins', type: 'int', default: 0 })
+  totalLogins: number;
+
+  @Column({ name: 'password_changed_at', type: 'timestamp', nullable: true })
+  passwordChangedAt: Date | null;
+
+  @Column({ name: 'session_version', type: 'int', default: 1 })
+  sessionVersion: number;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

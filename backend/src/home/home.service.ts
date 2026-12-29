@@ -1,7 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { FdProduct } from '../fd/fd-product.entity';
+import {
+  DEFAULT_SITE_CONFIG,
+  HOME_VERIFIED_TEXT_SETTING_KEY,
+  PublicSiteConfig,
+  SITE_CONTENT_SETTING_KEY,
+  SITE_VISIBILITY_SETTING_KEY,
+} from './site-config.types';
+import { SiteSetting } from './site-setting.entity';
 
 export interface HomeRateUpdateItem {
   id: string;
@@ -18,6 +26,7 @@ export interface HomeHighlightsResponse {
   bestCashbackRate: number | null;
   latestUpdatedAt: string | null;
   latestVerifiedAt: string | null;
+  lastVerifiedText: string | null;
   recentUpdates: HomeRateUpdateItem[];
 }
 
@@ -47,12 +56,18 @@ export class HomeService {
     @InjectRepository(FdProduct)
     private readonly fdRepo: Repository<FdProduct>,
     private readonly dataSource: DataSource,
+    @Optional()
+    @InjectRepository(SiteSetting)
+    private readonly siteSettingRepo?: Repository<SiteSetting>,
   ) {}
 
   async getHighlights(): Promise<HomeHighlightsResponse> {
     const fdSummary = await this.getFdSummary();
     const loanSummary = await this.getOptionalLoanSummary();
     const cardSummary = await this.getOptionalCardSummary();
+
+    const config = await this.getSiteConfig();
+    const lastVerifiedText = config.content.ratesUpdatedLabel || null;
 
     const latestUpdatedDate = pickLatestDate([
       fdSummary.latestUpdatedAt,
@@ -89,8 +104,97 @@ export class HomeService {
       bestCashbackRate: cardSummary.rate,
       latestUpdatedAt,
       latestVerifiedAt,
+      lastVerifiedText,
       recentUpdates,
     };
+  }
+
+  async getSiteConfig(): Promise<PublicSiteConfig> {
+    const content = {
+      ...DEFAULT_SITE_CONFIG.content,
+      faqs: DEFAULT_SITE_CONFIG.content.faqs.map((item) => ({ ...item })),
+    };
+    const visibility = {
+      maintenanceMode: DEFAULT_SITE_CONFIG.visibility.maintenanceMode,
+      maintenanceMessage: DEFAULT_SITE_CONFIG.visibility.maintenanceMessage,
+      tools: {
+        FD: { ...DEFAULT_SITE_CONFIG.visibility.tools.FD },
+        LOANS: { ...DEFAULT_SITE_CONFIG.visibility.tools.LOANS },
+        CARDS: { ...DEFAULT_SITE_CONFIG.visibility.tools.CARDS },
+        AI_ASSISTANT: { ...DEFAULT_SITE_CONFIG.visibility.tools.AI_ASSISTANT },
+      },
+    };
+
+    if (!this.siteSettingRepo) {
+      return { content, visibility };
+    }
+
+    const rows = await this.siteSettingRepo.find();
+    const byKey = new Map(rows.map((r) => [r.key, r.value]));
+
+    const rawContent = byKey.get(SITE_CONTENT_SETTING_KEY);
+    if (rawContent) {
+      try {
+        const parsed = JSON.parse(rawContent) as Partial<typeof content>;
+        if (parsed.heroHeading !== undefined) content.heroHeading = parsed.heroHeading;
+        if (parsed.heroSubtext !== undefined) content.heroSubtext = parsed.heroSubtext;
+        if (parsed.ratesUpdatedLabel !== undefined) {
+          content.ratesUpdatedLabel = parsed.ratesUpdatedLabel;
+        }
+        if (parsed.footerDisclaimer && parsed.footerDisclaimer.trim()) {
+          content.footerDisclaimer = parsed.footerDisclaimer;
+        }
+        if (Array.isArray(parsed.faqs)) {
+          content.faqs = parsed.faqs
+            .filter(
+              (f) =>
+                f &&
+                typeof f.question === 'string' &&
+                typeof f.answer === 'string' &&
+                f.question.trim() &&
+                f.answer.trim(),
+            )
+            .slice(0, 20);
+        }
+      } catch {
+        // Ignore malformed legacy JSON and keep defaults.
+      }
+    }
+
+    const legacyVerified = byKey.get(HOME_VERIFIED_TEXT_SETTING_KEY)?.trim();
+    if (!content.ratesUpdatedLabel && legacyVerified) {
+      content.ratesUpdatedLabel = legacyVerified;
+    }
+
+    const rawVisibility = byKey.get(SITE_VISIBILITY_SETTING_KEY);
+    if (rawVisibility) {
+      try {
+        const parsed = JSON.parse(rawVisibility) as Partial<typeof visibility>;
+        if (typeof parsed.maintenanceMode === 'boolean') {
+          visibility.maintenanceMode = parsed.maintenanceMode;
+        }
+        if (typeof parsed.maintenanceMessage === 'string' && parsed.maintenanceMessage.trim()) {
+          visibility.maintenanceMessage = parsed.maintenanceMessage;
+        }
+        if (parsed.tools && typeof parsed.tools === 'object') {
+          for (const key of ['FD', 'LOANS', 'CARDS', 'AI_ASSISTANT'] as const) {
+            const toolCfg = parsed.tools[key];
+            if (toolCfg && typeof toolCfg === 'object') {
+              if (typeof toolCfg.enabled === 'boolean') {
+                visibility.tools[key].enabled = toolCfg.enabled;
+              }
+              if (typeof toolCfg.message === 'string' && toolCfg.message.trim()) {
+                visibility.tools[key].message = toolCfg.message;
+              }
+            }
+          }
+        }
+      } catch {
+        // Ignore malformed JSON and keep defaults.
+      }
+    }
+
+    return { content, visibility };
   }
 
   private async getFdSummary(): Promise<TableSummaryResult> {
