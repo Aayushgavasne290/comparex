@@ -2,10 +2,15 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { ActivityService } from '../activity/activity.service';
+import { RequestMeta } from '../activity/request-meta';
+import { FirebaseAuthService } from '../notifications/firebase-auth.service';
 import { SafeUser, User, UserRole } from '../users/user.entity';
 import { normalizePhoneNumber, UsersService } from '../users/users.service';
 import { SERVER_BOOT_ID, THIRTY_DAYS_JWT_EXPIRY } from './auth-session';
@@ -22,7 +27,7 @@ import { JwtPayload } from './guards/jwt-auth.guard';
 import { OtpChannel, OtpPurpose } from './otp-code.entity';
 import { OtpService } from './otp.service';
 
-const BCRYPT_SALT_ROUNDS = 10;
+const BCRYPT_SALT_ROUNDS = 12;
 const E164_PHONE_REGEX = /^\+[1-9]\d{9,14}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -31,9 +36,12 @@ export interface AuthResult {
   accessToken: string;
 }
 
+export type OtpDeliveryMode = 'EMAIL' | 'FIREBASE';
+
 export interface RequestResetOtpResult {
   message: string;
   channel: OtpChannel;
+  deliveryMode: OtpDeliveryMode;
   expiresInSeconds: number;
   cooldownSeconds: number;
 }
@@ -41,6 +49,7 @@ export interface RequestResetOtpResult {
 export interface RequestOtpDeliveryResult {
   message: string;
   channel: OtpChannel;
+  deliveryMode: OtpDeliveryMode;
   maskedTarget: string;
   expiresInSeconds: number;
   cooldownSeconds: number;
@@ -52,6 +61,8 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly otpService: OtpService,
+    private readonly firebaseAuthService: FirebaseAuthService,
+    @Optional() private readonly activityService?: ActivityService,
   ) {}
 
   async requestRegistrationOtp(
@@ -65,69 +76,136 @@ export class AuthService {
     await this.assertUniqueEmailAndPhone(email, phoneNumber);
 
     const target = channel === OtpChannel.EMAIL ? email : phoneNumber;
+    const maskedTarget = this.maskTarget(channel, target);
+
+    if (channel === OtpChannel.PHONE) {
+      this.assertFirebasePhoneConfigured();
+      return {
+        message: `Ready to verify your mobile number (${maskedTarget}) via Firebase SMS OTP.`,
+        channel,
+        deliveryMode: 'FIREBASE',
+        maskedTarget,
+        expiresInSeconds: this.otpService.getExpiryMinutes() * 60,
+        cooldownSeconds: this.otpService.getCooldownSeconds(),
+      };
+    }
+
     const summary = await this.otpService.issueAndSendOtp({
       userId: null,
       purpose: OtpPurpose.SIGNUP,
-      channel,
+      channel: OtpChannel.EMAIL,
       target,
       requestIp,
     });
 
-    const maskedTarget = this.maskTarget(channel, target);
-    const channelText =
-      channel === OtpChannel.EMAIL ? 'email address' : 'mobile number';
-
     return {
-      message: `A 6-digit verification OTP has been sent to your ${channelText} (${maskedTarget}).`,
+      message: `A 6-digit verification OTP has been sent to your email address (${maskedTarget}).`,
       channel,
+      deliveryMode: 'EMAIL',
       maskedTarget,
       expiresInSeconds: summary.expiresInSeconds,
       cooldownSeconds: summary.cooldownSeconds,
     };
   }
 
-  async register(registerDto: CompleteRegistrationDto): Promise<AuthResult> {
+  async register(
+    registerDto: CompleteRegistrationDto,
+    meta: RequestMeta = { ipAddress: null, userAgent: null },
+  ): Promise<AuthResult> {
     const email = registerDto.email.trim().toLowerCase();
     const phoneNumber = normalizePhoneNumber(registerDto.phoneNumber);
     const channel = registerDto.channel ?? OtpChannel.EMAIL;
 
-    await this.assertUniqueEmailAndPhone(email, phoneNumber);
+    try {
+      await this.assertUniqueEmailAndPhone(email, phoneNumber);
 
-    const target = channel === OtpChannel.EMAIL ? email : phoneNumber;
-    await this.otpService.verifyOtp({
-      target,
-      purpose: OtpPurpose.SIGNUP,
-      code: registerDto.otp,
-      consume: true,
-    });
+      if (channel === OtpChannel.PHONE) {
+        await this.firebaseAuthService.verifyPhoneIdToken(
+          registerDto.firebaseIdToken,
+          phoneNumber,
+        );
+      } else {
+        await this.otpService.verifyOtp({
+          target: email,
+          purpose: OtpPurpose.SIGNUP,
+          code: registerDto.otp ?? '',
+          consume: true,
+        });
+      }
 
-    const passwordHash = await bcrypt.hash(
-      registerDto.password,
-      BCRYPT_SALT_ROUNDS,
-    );
+      const passwordHash = await bcrypt.hash(
+        registerDto.password,
+        BCRYPT_SALT_ROUNDS,
+      );
 
-    const createdUser = await this.usersService.create({
-      name: registerDto.name.trim(),
-      email,
-      phoneNumber,
-      emailVerified: channel === OtpChannel.EMAIL,
-      phoneVerified: channel === OtpChannel.PHONE,
-      passwordHash,
-      role: UserRole.USER,
-    });
+      const createdUser = await this.usersService.create({
+        name: registerDto.name.trim(),
+        email,
+        phoneNumber,
+        emailVerified: channel === OtpChannel.EMAIL,
+        phoneVerified: channel === OtpChannel.PHONE,
+        passwordHash,
+        role: UserRole.USER,
+      });
 
-    return this.buildAuthResult(createdUser, false);
+      await this.usersService.recordLoginSuccess?.(createdUser.id);
+      await this.activityService?.recordAuthEvent({
+        userId: createdUser.id,
+        email: createdUser.email,
+        eventType: 'SIGNUP',
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        success: true,
+      });
+
+      return this.buildAuthResult(createdUser, false);
+    } catch (error) {
+      await this.activityService?.recordAuthEvent({
+        userId: null,
+        email,
+        eventType: 'SIGNUP',
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        success: false,
+        failureReason:
+          error instanceof ConflictException
+            ? 'Email or phone already registered'
+            : 'Signup verification failed',
+      });
+      throw error;
+    }
   }
 
-  async login(loginDto: LoginDto): Promise<AuthResult> {
+  async login(
+    loginDto: LoginDto,
+    meta: RequestMeta = { ipAddress: null, userAgent: null },
+  ): Promise<AuthResult> {
     const email = loginDto.email.trim().toLowerCase();
     const user = await this.usersService.findByEmail(email, true);
 
     if (!user) {
+      await this.activityService?.recordAuthEvent({
+        userId: null,
+        email,
+        eventType: 'LOGIN',
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        success: false,
+        failureReason: 'Invalid credentials',
+      });
       throw new UnauthorizedException('Invalid email or password');
     }
 
     if (user.isBlocked) {
+      await this.activityService?.recordAuthEvent({
+        userId: user.id,
+        email: user.email,
+        eventType: 'LOGIN',
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        success: false,
+        failureReason: 'Account suspended',
+      });
       throw new UnauthorizedException(
         'This account has been suspended. Please contact support.',
       );
@@ -139,8 +217,27 @@ export class AuthService {
     );
 
     if (!isPasswordValid) {
+      await this.activityService?.recordAuthEvent({
+        userId: user.id,
+        email: user.email,
+        eventType: 'LOGIN',
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        success: false,
+        failureReason: 'Invalid password',
+      });
       throw new UnauthorizedException('Invalid email or password');
     }
+
+    await this.usersService.recordLoginSuccess?.(user.id);
+    await this.activityService?.recordAuthEvent({
+      userId: user.id,
+      email: user.email,
+      eventType: 'LOGIN',
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      success: true,
+    });
 
     return this.buildAuthResult(user, Boolean(loginDto.rememberMe));
   }
@@ -157,11 +254,23 @@ export class AuthService {
     let expiresInSeconds = this.otpService.getExpiryMinutes() * 60;
     let cooldownSeconds = this.otpService.getCooldownSeconds();
 
+    if (channel === OtpChannel.PHONE) {
+      this.assertFirebasePhoneConfigured();
+      return {
+        message:
+          'Verify the 6-digit SMS OTP sent via Firebase to reset your password.',
+        channel,
+        deliveryMode: 'FIREBASE',
+        expiresInSeconds,
+        cooldownSeconds,
+      };
+    }
+
     if (user) {
       const summary = await this.otpService.issueAndSendOtp({
         userId: user.id,
         purpose: OtpPurpose.RESET_PASSWORD,
-        channel,
+        channel: OtpChannel.EMAIL,
         target,
         requestIp,
       });
@@ -176,6 +285,7 @@ export class AuthService {
       message:
         'If an account matches those details, a 6-digit verification OTP has been sent. It expires in 5 minutes.',
       channel,
+      deliveryMode: 'EMAIL',
       expiresInSeconds,
       cooldownSeconds,
     };
@@ -184,7 +294,7 @@ export class AuthService {
   async verifyResetOtp(
     dto: VerifyResetOtpDto,
   ): Promise<{ valid: boolean; message: string }> {
-    const { target, user } = await this.resolveResetInput(
+    const { channel, target, user } = await this.resolveResetInput(
       dto.identifier,
       dto.channel,
     );
@@ -195,12 +305,19 @@ export class AuthService {
       );
     }
 
-    await this.otpService.verifyOtp({
-      target,
-      purpose: OtpPurpose.RESET_PASSWORD,
-      code: dto.otp,
-      consume: false,
-    });
+    if (channel === OtpChannel.PHONE) {
+      await this.firebaseAuthService.verifyPhoneIdToken(
+        dto.firebaseIdToken,
+        target,
+      );
+    } else {
+      await this.otpService.verifyOtp({
+        target,
+        purpose: OtpPurpose.RESET_PASSWORD,
+        code: dto.otp ?? '',
+        consume: false,
+      });
+    }
 
     return {
       valid: true,
@@ -210,30 +327,69 @@ export class AuthService {
 
   async resetPasswordWithOtp(
     dto: ResetPasswordWithOtpDto,
+    meta: RequestMeta = { ipAddress: null, userAgent: null },
   ): Promise<{ message: string }> {
-    const { target, user } = await this.resolveResetInput(
+    const { channel, target, user } = await this.resolveResetInput(
       dto.identifier,
       dto.channel,
     );
 
     if (!user) {
+      await this.activityService?.recordAuthEvent({
+        userId: null,
+        email: target,
+        eventType: 'PASSWORD_RESET',
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        success: false,
+        failureReason: 'Account not found',
+      });
       throw new BadRequestException(
         'Invalid or expired OTP. Please request a new OTP.',
       );
     }
 
-    await this.otpService.verifyOtp({
-      target,
-      purpose: OtpPurpose.RESET_PASSWORD,
-      code: dto.otp,
-      consume: true,
-    });
+    try {
+      if (channel === OtpChannel.PHONE) {
+        await this.firebaseAuthService.verifyPhoneIdToken(
+          dto.firebaseIdToken,
+          target,
+        );
+      } else {
+        await this.otpService.verifyOtp({
+          target,
+          purpose: OtpPurpose.RESET_PASSWORD,
+          code: dto.otp ?? '',
+          consume: true,
+        });
+      }
+    } catch (error) {
+      await this.activityService?.recordAuthEvent({
+        userId: user.id,
+        email: user.email,
+        eventType: 'PASSWORD_RESET',
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        success: false,
+        failureReason: 'Invalid or expired reset OTP',
+      });
+      throw error;
+    }
 
     const passwordHash = await bcrypt.hash(
       dto.newPassword,
       BCRYPT_SALT_ROUNDS,
     );
     await this.usersService.updatePassword(user.id, passwordHash);
+
+    await this.activityService?.recordAuthEvent({
+      userId: user.id,
+      email: user.email,
+      eventType: 'PASSWORD_RESET',
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      success: true,
+    });
 
     return {
       message: 'Password reset successfully. You can now sign in.',
@@ -250,22 +406,32 @@ export class AuthService {
       dto.channel,
       dto.phoneNumber,
     );
+    const maskedTarget = this.maskTarget(dto.channel, target);
+
+    if (dto.channel === OtpChannel.PHONE) {
+      this.assertFirebasePhoneConfigured();
+      return {
+        message: `Ready to verify your mobile number (${maskedTarget}) via Firebase SMS OTP.`,
+        channel: dto.channel,
+        deliveryMode: 'FIREBASE',
+        maskedTarget,
+        expiresInSeconds: this.otpService.getExpiryMinutes() * 60,
+        cooldownSeconds: this.otpService.getCooldownSeconds(),
+      };
+    }
 
     const summary = await this.otpService.issueAndSendOtp({
       userId: user.id,
       purpose: OtpPurpose.VERIFY_ACCOUNT,
-      channel: dto.channel,
+      channel: OtpChannel.EMAIL,
       target,
       requestIp,
     });
 
-    const maskedTarget = this.maskTarget(dto.channel, target);
-    const channelText =
-      dto.channel === OtpChannel.EMAIL ? 'email address' : 'mobile number';
-
     return {
-      message: `A 6-digit verification OTP has been sent to your ${channelText} (${maskedTarget}).`,
+      message: `A 6-digit verification OTP has been sent to your email address (${maskedTarget}).`,
       channel: dto.channel,
+      deliveryMode: 'EMAIL',
       maskedTarget,
       expiresInSeconds: summary.expiresInSeconds,
       cooldownSeconds: summary.cooldownSeconds,
@@ -282,12 +448,19 @@ export class AuthService {
       dto.phoneNumber,
     );
 
-    await this.otpService.verifyOtp({
-      target,
-      purpose: OtpPurpose.VERIFY_ACCOUNT,
-      code: dto.otp,
-      consume: true,
-    });
+    if (dto.channel === OtpChannel.PHONE) {
+      await this.firebaseAuthService.verifyPhoneIdToken(
+        dto.firebaseIdToken,
+        target,
+      );
+    } else {
+      await this.otpService.verifyOtp({
+        target,
+        purpose: OtpPurpose.VERIFY_ACCOUNT,
+        code: dto.otp ?? '',
+        consume: true,
+      });
+    }
 
     const updated = await this.usersService.markVerified(
       user.id,
@@ -401,6 +574,14 @@ export class AuthService {
     }
   }
 
+  private assertFirebasePhoneConfigured(): void {
+    if (!this.firebaseAuthService.isConfigured()) {
+      throw new ServiceUnavailableException(
+        'Firebase Phone Authentication is not configured yet. Add FIREBASE_PROJECT_ID in backend/.env and VITE_FIREBASE_* in frontend/.env.',
+      );
+    }
+  }
+
   private maskTarget(channel: OtpChannel, target: string): string {
     if (channel === OtpChannel.EMAIL) {
       const [local, domain] = target.split('@');
@@ -418,13 +599,15 @@ export class AuthService {
     user: User,
     rememberMe = false,
   ): Promise<AuthResult> {
+    const sv = user.sessionVersion ?? 1;
     const payload: JwtPayload = rememberMe
-      ? { sub: user.id, role: user.role, rememberMe: true }
+      ? { sub: user.id, role: user.role, rememberMe: true, sv }
       : {
           sub: user.id,
           role: user.role,
           rememberMe: false,
           bootId: SERVER_BOOT_ID,
+          sv,
         };
 
     const accessToken = await this.jwtService.signAsync(

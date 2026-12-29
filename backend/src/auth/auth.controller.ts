@@ -4,14 +4,22 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Optional,
   Post,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import { CookieOptions, Request, Response } from 'express';
+import { ActivityService } from '../activity/activity.service';
+import {
+  extractRequestMeta,
+  tryExtractUserId,
+} from '../activity/request-meta';
 import { SafeUser } from '../users/user.entity';
+import { UsersService } from '../users/users.service';
 import {
   ACCESS_TOKEN_COOKIE,
   getAuthCookieOptions,
@@ -38,6 +46,9 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
+    @Optional() private readonly jwtService?: JwtService,
+    @Optional() private readonly usersService?: UsersService,
+    @Optional() private readonly activityService?: ActivityService,
   ) {}
 
   @Post('register/request-otp')
@@ -56,8 +67,12 @@ export class AuthController {
   async register(
     @Body() registerDto: CompleteRegistrationDto,
     @Res({ passthrough: true }) res: Response,
+    @Req() req?: Request,
   ): Promise<{ user: SafeUser }> {
-    const { user, accessToken } = await this.authService.register(registerDto);
+    const { user, accessToken } = await this.authService.register(
+      registerDto,
+      extractRequestMeta(req),
+    );
     res.cookie(ACCESS_TOKEN_COOKIE, accessToken, this.getCookieOptions(false));
     return { user };
   }
@@ -67,9 +82,13 @@ export class AuthController {
   async login(
     @Body() loginDto: LoginDto,
     @Res({ passthrough: true }) res: Response,
+    @Req() req?: Request,
   ): Promise<{ user: SafeUser }> {
     const rememberMe = Boolean(loginDto.rememberMe);
-    const { user, accessToken } = await this.authService.login(loginDto);
+    const { user, accessToken } = await this.authService.login(
+      loginDto,
+      extractRequestMeta(req),
+    );
     res.cookie(
       ACCESS_TOKEN_COOKIE,
       accessToken,
@@ -99,8 +118,9 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async resetPassword(
     @Body() dto: ResetPasswordWithOtpDto,
+    @Req() req?: Request,
   ): Promise<{ message: string }> {
-    return this.authService.resetPasswordWithOtp(dto);
+    return this.authService.resetPasswordWithOtp(dto, extractRequestMeta(req));
   }
 
   @Post('verify/request-otp')
@@ -129,7 +149,26 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  logout(@Res({ passthrough: true }) res: Response): { message: string } {
+  async logout(
+    @Res({ passthrough: true }) res: Response,
+    @Req() req?: Request,
+  ): Promise<{ message: string }> {
+    const userId = await tryExtractUserId(req, this.jwtService);
+    const user =
+      userId && this.usersService
+        ? await this.usersService.findById(userId)
+        : null;
+    const meta = extractRequestMeta(req);
+
+    if (user || userId) {
+      await this.activityService?.recordLogout({
+        userId: user?.id ?? userId,
+        email: user?.email ?? null,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      });
+    }
+
     res.clearCookie(
       ACCESS_TOKEN_COOKIE,
       getBaseCookieOptions(this.isProduction()),
