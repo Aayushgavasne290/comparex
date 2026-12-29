@@ -11,9 +11,36 @@ export interface SendOtpEmailPayload {
   code: string;
   purposeLabel: string;
   expiresInMinutes: number;
+  actionUrl?: string;
+  actionLabel?: string;
+}
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 export function buildOtpEmailHtml(payload: SendOtpEmailPayload): string {
+  const safeActionUrl =
+    payload.actionUrl && /^https?:\/\//i.test(payload.actionUrl)
+      ? escapeHtmlAttr(payload.actionUrl)
+      : null;
+  const actionLabel = escapeHtmlAttr(
+    payload.actionLabel || 'Open CompareX Password Reset',
+  );
+  const actionBlock = safeActionUrl
+    ? `<div style="margin:0 0 20px;text-align:center;">
+            <a href="${safeActionUrl}" style="display:inline-block;padding:12px 22px;background-color:#155eef;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;border-radius:10px;">
+              ${actionLabel}
+            </a>
+          </div>
+          <p style="margin:0 0 16px;font-size:12px;line-height:1.5;color:#64748b;word-break:break-all;">
+            Or open this link: <a href="${safeActionUrl}" style="color:#155eef;">${safeActionUrl}</a>
+          </p>`
+    : '';
   return `<!DOCTYPE html>
 <html lang="en">
   <head>
@@ -43,6 +70,7 @@ export function buildOtpEmailHtml(payload: SendOtpEmailPayload): string {
               ${payload.code}
             </span>
           </div>
+          ${actionBlock}
           <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#334155;">
             This code expires in <strong>${payload.expiresInMinutes} minutes</strong> and can be used only once. Do not share it with anyone.
           </p>
@@ -61,6 +89,26 @@ export function buildOtpEmailHtml(payload: SendOtpEmailPayload): string {
 </html>`;
 }
 
+export function normalizeMailFrom(
+  rawFrom: string | undefined,
+  fallbackUser: string,
+): string {
+  const trimmed = rawFrom?.trim();
+  if (!trimmed) {
+    return fallbackUser;
+  }
+  if (trimmed.includes('<') && trimmed.includes('>')) {
+    return trimmed;
+  }
+  const trailingEmailMatch = trimmed.match(/^(.*\S)\s+([^\s@]+@[^\s@]+\.[^\s@]+)$/);
+  if (trailingEmailMatch) {
+    const displayName = trailingEmailMatch[1].replace(/^["']|["']$/g, '').trim();
+    const emailAddress = trailingEmailMatch[2];
+    return `${displayName} <${emailAddress}>`;
+  }
+  return trimmed;
+}
+
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
@@ -72,8 +120,9 @@ export class EmailService {
     const port = Number(this.configService.get<string>('SMTP_PORT', '587'));
     const user = this.configService.get<string>('SMTP_USER')?.trim();
     const pass = this.configService.get<string>('SMTP_PASS')?.trim();
-    const from =
-      this.configService.get<string>('MAIL_FROM')?.trim() || user;
+    const from = user
+      ? normalizeMailFrom(this.configService.get<string>('MAIL_FROM'), user)
+      : '';
 
     if (!host || !user || !pass || !from || !Number.isFinite(port)) {
       throw new ServiceUnavailableException(
@@ -92,11 +141,18 @@ export class EmailService {
     });
 
     try {
+      const subject = payload.actionUrl
+        ? `CompareX: Your ${payload.purposeLabel} link & verification code`
+        : `CompareX: Your ${payload.purposeLabel} verification code`;
+      const actionLine =
+        payload.actionUrl && /^https?:\/\//i.test(payload.actionUrl)
+          ? `\nReset link: ${payload.actionUrl}\n`
+          : '';
       await transporter.sendMail({
         from,
         to: payload.to,
-        subject: `CompareX: Your ${payload.purposeLabel} verification code`,
-        text: `CompareX\n\nYour ${payload.purposeLabel} OTP is: ${payload.code}\nThis code expires in ${payload.expiresInMinutes} minutes.\n\nIgnore this if it wasn't you.`,
+        subject,
+        text: `CompareX\n\nYour ${payload.purposeLabel} OTP is: ${payload.code}${actionLine}\nThis code expires in ${payload.expiresInMinutes} minutes.\n\nIgnore this if it wasn't you.`,
         html: buildOtpEmailHtml(payload),
       });
     } catch (error) {
