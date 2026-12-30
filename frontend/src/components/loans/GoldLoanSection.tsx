@@ -27,6 +27,7 @@ const SCHEME_FILTERS: readonly {
 ] as const;
 
 const TENURE_OPTIONS = [6, 12, 24, 36] as const;
+const GOLD_WEIGHT_PRESETS = ['10', '25', '50', '100'] as const;
 
 const SCHEME_BADGE_CLASS: Record<GoldLoanSchemeType, string> = {
   EMI: 'bg-blue-50 text-[#155eef]',
@@ -147,7 +148,7 @@ export function GoldLoanSection({
               }
               className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold tabular-nums text-slate-900 focus:border-[#155eef] focus:outline-none"
             />
-            <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500">
               <span>Max 75% LTV: {formatInr(goldEstimate.maxLoan)}</span>
               {goldEstimate.maxLoan >= 5000 && (
                 <button
@@ -158,6 +159,22 @@ export function GoldLoanSection({
                   Apply
                 </button>
               )}
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {GOLD_WEIGHT_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setGoldGramsInput(preset)}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
+                    goldGramsInput === preset
+                      ? 'bg-[#155eef] text-white'
+                      : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {preset}g
+                </button>
+              ))}
             </div>
           </div>
 

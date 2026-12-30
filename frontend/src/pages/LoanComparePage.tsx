@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { compareLoans, LoanOfferItem, LoanType } from '../api/loans';
 import { AiFaqSection, FaqItem } from '../components/AiFaqSection';
 import { CibilScoreGate } from '../components/CibilScoreGate';
+import { SiteFooter } from '../components/home/SiteFooter';
 import {
   EmptyResultsIllustration,
   ErrorReconnectIllustration,
@@ -603,6 +604,10 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
           scrollToGoldLoans();
         }}
       />
+
+      <div className="mt-10">
+        <SiteFooter disclaimer="Indicative loan, Gold LTV, and EMI figures are for comparison guidance only. Verify final sanction terms and fees with the lender." />
+      </div>
     </main>
   );
 }
