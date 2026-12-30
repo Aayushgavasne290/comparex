@@ -125,7 +125,7 @@ export function RbiGuidelinesSection() {
         {visibleRules.map((rule) => (
           <article
             key={rule.id}
-            className="flex h-full flex-col justify-between rounded-[20px] border border-slate-200/90 bg-white p-6 shadow-sm transition hover:border-blue-200/80"
+            className="cx-card-lift flex h-full flex-col justify-between rounded-[20px] border border-slate-200/90 bg-white p-6 shadow-sm hover:border-blue-200/80"
           >
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">

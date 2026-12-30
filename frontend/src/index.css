@@ -142,7 +142,20 @@
 .cx-illus:hover .cx-adm-clip { transform: translateY(-6px) rotate(-3deg); transform-origin: 248px 186px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .cx-illus * {
+  .cx-illus *,
+  .cx-card-lift {
     transition: none !important;
   }
+}
+
+.cx-card-lift {
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s ease;
+}
+
+.cx-card-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.07);
 }

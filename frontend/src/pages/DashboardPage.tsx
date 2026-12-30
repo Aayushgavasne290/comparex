@@ -4,6 +4,7 @@ import { fetchHomeHighlights, HomeHighlights } from '../api/home';
 import { HeroSection } from '../components/home/HeroSection';
 import { LowerSection } from '../components/home/LowerSection';
 import { RbiGuidelinesSection } from '../components/home/RbiGuidelinesSection';
+import { SiteFooter } from '../components/home/SiteFooter';
 import { SupportedBanksStrip } from '../components/home/SupportedBanksStrip';
 import { ToolkitSection } from '../components/home/ToolkitSection';
 import { Navbar } from '../components/Navbar';
@@ -136,9 +137,7 @@ export function DashboardPage() {
           </section>
         )}
 
-        <footer className="pb-4 pt-1 text-center text-xs text-slate-400">
-          {siteConfig.content.footerDisclaimer}
-        </footer>
+        <SiteFooter disclaimer={siteConfig.content.footerDisclaimer} />
       </main>
     </div>
   );
