@@ -10,6 +10,7 @@ import * as bcrypt from 'bcrypt';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { FirebaseAuthService } from '../notifications/firebase-auth.service';
+import { DEFAULT_AVATAR_CONFIG } from '../users/identity.types';
 import { User, UserRole } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { SERVER_BOOT_ID, THIRTY_DAYS_JWT_EXPIRY } from './auth-session';
@@ -67,9 +68,14 @@ describe('AuthService', () => {
       create: jest.fn(),
       markVerified: jest.fn(),
       updatePassword: jest.fn(),
+      isDisplayNameTaken: jest.fn().mockResolvedValue(false),
+      updateProfile: jest.fn(),
       toSafeUser: jest.fn((user: User) => ({
         id: user.id,
         name: user.name,
+        displayName: user.displayName ?? null,
+        persona: user.persona ?? null,
+        avatarConfig: user.avatarConfig ?? null,
         email: user.email,
         phoneNumber: user.phoneNumber ?? null,
         emailVerified: Boolean(user.emailVerified),
@@ -225,6 +231,9 @@ describe('AuthService', () => {
       expect(bcrypt.hash).toHaveBeenCalledWith('Password123', 12);
       expect(usersService.create).toHaveBeenCalledWith({
         name: 'Aarav Sharma',
+        displayName: null,
+        persona: null,
+        avatarConfig: DEFAULT_AVATAR_CONFIG,
         email: 'aarav@example.com',
         phoneNumber: '+919876543210',
         emailVerified: true,
@@ -543,6 +552,41 @@ describe('AuthService', () => {
       expect(registerErrors.length).toBeGreaterThanOrEqual(4);
       expect(badLogin.email).toBe('admin@comparex.com');
       expect(loginErrors.length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  describe('CompareX identity profile endpoints', () => {
+    it('rejects duplicate or offensive display names and updates valid identity config', async () => {
+      const existingUser = createMockUser();
+      usersService.findById.mockResolvedValue(existingUser);
+      usersService.isDisplayNameTaken.mockResolvedValue(true);
+
+      await expect(
+        authService.updateProfile(existingUser.id, {
+          displayName: 'Taken Name',
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      usersService.isDisplayNameTaken.mockResolvedValue(false);
+      usersService.updateProfile.mockResolvedValue(
+        createMockUser({
+          displayName: 'Smart Saver Aarav',
+          persona: 'SAVER',
+        }),
+      );
+
+      const updated = await authService.updateProfile(existingUser.id, {
+        displayName: '  Smart Saver Aarav ',
+        persona: 'SAVER',
+      });
+      expect(updated.user.displayName).toBe('Smart Saver Aarav');
+      expect(updated.user.persona).toBe('SAVER');
+
+      const badCheck = await authService.checkDisplayNameAvailability(
+        'fuck',
+        existingUser.id,
+      );
+      expect(badCheck.valid).toBe(false);
     });
   });
 });
