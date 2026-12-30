@@ -1,23 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  AVATAR_OPTIONS,
-  AvatarChoice,
-  UserAvatar,
-} from './ui/UserAvatar';
+import { Link } from 'react-router-dom';
+import { AvatarConfig, PersonaId } from '../types/auth';
+import { getPersonaOption } from '../utils/identity';
+import { CompareXAvatar } from './ui/CompareXAvatar';
 
 interface AvatarPickerDropdownProps {
-  userName: string;
-  avatarChoice: AvatarChoice;
-  onSelect: (choice: AvatarChoice) => void;
+  displayName: string;
+  email: string;
+  persona?: PersonaId | null;
+  avatarConfig: AvatarConfig;
+  verifiedContactOk: boolean;
 }
 
 export function AvatarPickerDropdown({
-  userName,
-  avatarChoice,
-  onSelect,
+  displayName,
+  email,
+  persona,
+  avatarConfig,
+  verifiedContactOk,
 }: AvatarPickerDropdownProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const personaOption = getPersonaOption(persona);
 
   useEffect(() => {
     if (!open) return;
@@ -51,24 +55,25 @@ export function AvatarPickerDropdown({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Choose profile avatar"
+        aria-label="Open profile menu"
         onClick={() => setOpen((prev) => !prev)}
-        className={`flex items-center gap-2 rounded-full border bg-white py-1 pl-1.5 pr-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] ${
+        className={`flex items-center gap-2 rounded-full border bg-white py-1 pl-1.5 pr-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] dark:bg-slate-900 dark:border-slate-700 ${
           open
             ? 'border-[#155eef]/50 ring-2 ring-[#155eef]/10'
-            : 'border-slate-200 hover:border-slate-300'
+            : 'border-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
         }`}
       >
-        <UserAvatar
-          choice={avatarChoice}
+        <CompareXAvatar
+          config={avatarConfig}
           size="sm"
-          className="ring-1 ring-slate-200"
+          label={`${displayName} avatar`}
+          className="ring-1 ring-slate-200 dark:ring-slate-700"
         />
         <span
-          title={userName}
-          className="max-w-[120px] truncate text-sm font-medium text-slate-800"
+          title={displayName}
+          className="max-w-[130px] truncate text-sm font-medium text-slate-800 dark:text-slate-100"
         >
-          {userName}
+          {displayName}
         </span>
         <svg
           aria-hidden="true"
@@ -89,58 +94,58 @@ export function AvatarPickerDropdown({
       {open && (
         <div
           role="menu"
-          aria-label="Choose your avatar"
-          className="absolute right-0 mt-2.5 w-60 rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-xl shadow-slate-900/10"
+          aria-label="Profile options"
+          className="absolute right-0 mt-2.5 w-68 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900"
         >
-          <p className="px-2.5 pb-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Choose Your Avatar
-          </p>
-
-          <div className="space-y-1">
-            {AVATAR_OPTIONS.map((option) => {
-              const selected = option.id === avatarChoice;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={selected}
-                  onClick={() => {
-                    onSelect(option.id);
-                    setOpen(false);
-                  }}
-                  className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] ${
-                    selected
-                      ? 'bg-blue-50/80 font-semibold text-[#155eef]'
-                      : 'font-medium text-slate-700 hover:bg-slate-50'
-                  }`}
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+            <CompareXAvatar
+              config={avatarConfig}
+              size="md"
+              shape="rounded"
+              label={`${displayName} profile avatar`}
+              className="ring-1 ring-slate-200 dark:ring-slate-700"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                {displayName}
+              </p>
+              <p className="truncate text-xs text-slate-500">{email}</p>
+              {personaOption && (
+                <span
+                  className={`mt-1 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${personaOption.badgeClass}`}
                 >
-                  <span className="flex items-center gap-3">
-                    <UserAvatar
-                      choice={option.id}
-                      size="md"
-                      className="ring-1 ring-slate-200"
-                    />
-                    <span>{option.label}</span>
-                  </span>
+                  {personaOption.label}
+                </span>
+              )}
+            </div>
+          </div>
 
-                  {selected && (
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-4 w-4 text-[#155eef]"
-                    >
-                      <polyline points="4 10.5 8 14.5 16 6.5" />
-                    </svg>
-                  )}
-                </button>
-              );
-            })}
+          <div className="mt-2 space-y-1">
+            <Link
+              role="menuitem"
+              to="/profile"
+              onClick={() => setOpen(false)}
+              className="flex items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 transition hover:bg-blue-50/70 hover:text-[#155eef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              <span>Edit Profile &amp; Avatar</span>
+              <span aria-hidden="true" className="text-xs text-slate-400">
+                &rarr;
+              </span>
+            </Link>
+
+            <Link
+              role="menuitem"
+              to="/verify-account"
+              onClick={() => setOpen(false)}
+              className="flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <span>Account Verification</span>
+              {!verifiedContactOk && (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                  Pending
+                </span>
+              )}
+            </Link>
           </div>
         </div>
       )}

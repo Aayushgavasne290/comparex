@@ -30,6 +30,6 @@ import { OtpService } from './otp.service';
   ],
   controllers: [AuthController],
   providers: [AuthService, OtpService, JwtAuthGuard, RolesGuard],
-  exports: [AuthService, OtpService, JwtAuthGuard, RolesGuard, JwtModule],
+  exports: [AuthService, OtpService, JwtAuthGuard, RolesGuard, JwtModule, UsersModule],
 })
 export class AuthModule {}

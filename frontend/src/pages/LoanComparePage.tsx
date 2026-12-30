@@ -2,6 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { compareLoans, LoanOfferItem, LoanType } from '../api/loans';
 import { AiFaqSection, FaqItem } from '../components/AiFaqSection';
 import { CibilScoreGate } from '../components/CibilScoreGate';
+import {
+  CompareColumnItem,
+  CompareDrawerModal,
+  CompareSelectionBar,
+} from '../components/comparisons/CompareDrawerModal';
+import { SaveShareWidget } from '../components/comparisons/SaveShareWidget';
 import { SiteFooter } from '../components/home/SiteFooter';
 import {
   EmptyResultsIllustration,
@@ -11,6 +17,7 @@ import { BankBadge } from '../components/loans/BankBadge';
 import { GoldLoanCibilModal } from '../components/loans/GoldLoanCibilModal';
 import { GoldLoanSection } from '../components/loans/GoldLoanSection';
 import { LoanBreakdownModal } from '../components/loans/LoanBreakdownModal';
+import { LoanPrepaymentCard } from '../components/loans/LoanPrepaymentCard';
 import { Navbar } from '../components/Navbar';
 import { formatInr } from '../data/fdRates';
 import {
@@ -70,6 +77,8 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
     null,
   );
   const [goldCibilModalOpen, setGoldCibilModalOpen] = useState(false);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
 
   useEffect(() => {
     if (cibilScore >= 720) return;
@@ -152,6 +161,41 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
     if (offers.length === 0) return 1;
     return Math.max(...offers.map((offer) => offer.totalCost), 1);
   }, [offers]);
+
+  const toggleCompareOffer = (id: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(id)) return prev.filter((item) => item !== id);
+      if (prev.length >= 3) return [...prev.slice(1), id];
+      return [...prev, id];
+    });
+  };
+
+  const selectedCompareItems: CompareColumnItem[] = useMemo(
+    () =>
+      compareIds
+        .map((id) => offers.find((o) => o.id === id))
+        .filter((o): o is LoanOfferItem => Boolean(o))
+        .map((offer) => ({
+          id: offer.id,
+          name: offer.bankName,
+          subtitle: `${activeCategory.label} · ${tenureYears} yrs`,
+          badge: offer.cibilEligible ? 'CIBIL Eligible' : `Prefers ${offer.minCibilScore}+`,
+          metrics: [
+            { label: 'Interest Rate', value: `${offer.interestRate.toFixed(2)}% p.a.` },
+            { label: 'Monthly EMI', value: `${formatInr(offer.emi)}/mo`, highlight: true },
+            { label: 'Total Interest', value: formatInr(offer.totalInterest) },
+            { label: 'Processing Fee', value: formatInr(offer.processingFee) },
+            { label: 'Total Borrowing Cost', value: formatInr(offer.totalCost), highlight: true },
+            {
+              label: 'CIBIL Requirement',
+              value: offer.cibilEligible
+                ? `Eligible (${offer.minCibilScore}+)`
+                : `Needs ${offer.minCibilScore}+`,
+            },
+          ],
+        })),
+    [compareIds, offers, activeCategory.label, tenureYears],
+  );
 
   const loanFaqs: FaqItem[] = [
     {
@@ -343,26 +387,6 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
                 <span>{activeCategory.maxYears} years</span>
               </div>
             </div>
-
-            <div className="rounded-2xl bg-emerald-50/80 p-4">
-              <p className="text-xs font-semibold text-emerald-700">
-                Lowest estimated EMI
-              </p>
-              {loading ? (
-                <div className="mt-2 h-7 w-32 animate-pulse rounded bg-emerald-200/70" />
-              ) : bestOffer ? (
-                <>
-                  <p className="mt-1 text-xl font-bold tabular-nums text-emerald-800">
-                    {formatInr(bestOffer.emi)}/mo
-                  </p>
-                  <p className="mt-0.5 text-xs text-emerald-700">
-                    with {bestOffer.bankName}
-                  </p>
-                </>
-              ) : (
-                <p className="mt-1 text-lg font-bold text-emerald-800">—</p>
-              )}
-            </div>
           </div>
         </section>
 
@@ -392,6 +416,10 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
             <div className="space-y-6">
               <div className="h-28 animate-pulse rounded-[20px] border border-slate-200 bg-white" />
               <div className="h-64 animate-pulse rounded-[20px] border border-slate-200 bg-white" />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+                <div className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+              </div>
             </div>
           ) : bestOffer ? (
             <>
@@ -476,6 +504,33 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
                 </div>
               </section>
 
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/80 p-5 shadow-sm">
+                  <p className="text-xs font-semibold text-emerald-700">
+                    Lowest estimated EMI
+                  </p>
+                  <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-emerald-900 sm:text-[1.75rem]">
+                    {formatInr(bestOffer.emi)}
+                    <span className="text-sm font-semibold text-emerald-700">/mo</span>
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-emerald-700">
+                    with {bestOffer.bankName} ({bestOffer.interestRate.toFixed(2)}% p.a.)
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 p-5 shadow-sm">
+                  <p className="text-xs font-semibold text-[#155eef]">
+                    Lowest total borrowing cost
+                  </p>
+                  <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-slate-900 sm:text-[1.75rem]">
+                    {formatInr(bestOffer.totalCost)}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Interest {formatInr(bestOffer.totalInterest)} · Fee {formatInr(bestOffer.processingFee)}
+                  </p>
+                </div>
+              </div>
+
               <section
                 aria-label="Side-by-side results"
                 className="overflow-hidden rounded-[20px] border border-slate-200/90 bg-white shadow-sm"
@@ -502,7 +557,9 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-sm">
-                      {offers.map((offer, index) => (
+                      {offers.map((offer, index) => {
+                        const isSelectedCompare = compareIds.includes(offer.id);
+                        return (
                         <tr
                           key={offer.id}
                           className="transition hover:bg-slate-50/70"
@@ -538,20 +595,60 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
                             {formatInr(offer.totalInterest)}
                           </td>
                           <td className="px-6 py-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedOffer(offer)}
-                              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#155eef] transition hover:bg-blue-50"
-                            >
-                              Breakdown
-                            </button>
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                aria-pressed={isSelectedCompare}
+                                onClick={() => toggleCompareOffer(offer.id)}
+                                className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                                  isSelectedCompare
+                                    ? 'border-[#155eef] bg-blue-50 text-[#155eef]'
+                                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                                }`}
+                              >
+                                {isSelectedCompare ? 'Selected' : '+ Compare'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedOffer(offer)}
+                                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#155eef] transition hover:bg-blue-50"
+                              >
+                                Breakdown
+                              </button>
+                            </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
               </section>
+
+              <SaveShareWidget
+                tool="LOANS"
+                defaultTitle={`${activeCategory.label} · ${formatInr(principal)} (${tenureYears} yrs)`}
+                inputSummary={{
+                  Category: activeCategory.label,
+                  Principal: formatInr(principal),
+                  Tenure: `${tenureYears} years`,
+                  CibilScore: cibilScore,
+                }}
+                resultSummary={offers.slice(0, 6).map((o, idx) => ({
+                  Rank: `#${idx + 1}`,
+                  Bank: o.bankName,
+                  Rate: `${o.interestRate.toFixed(2)}%`,
+                  EMI: formatInr(o.emi),
+                  TotalInterest: formatInr(o.totalInterest),
+                  TotalCost: formatInr(o.totalCost),
+                }))}
+              />
+
+              <LoanPrepaymentCard
+                offers={offers}
+                principal={principal}
+                tenureYears={tenureYears}
+              />
             </>
           ) : (
             <div className="rounded-[20px] border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
@@ -603,6 +700,22 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
           setGoldCibilModalOpen(false);
           scrollToGoldLoans();
         }}
+      />
+
+      <CompareSelectionBar
+        selectedItems={selectedCompareItems}
+        onClear={() => setCompareIds([])}
+        onOpenCompare={() => setCompareModalOpen(true)}
+      />
+
+      <CompareDrawerModal
+        open={compareModalOpen}
+        title={`${activeCategory.label} Side-by-Side Compare`}
+        items={selectedCompareItems}
+        onRemoveItem={(id) =>
+          setCompareIds((prev) => prev.filter((item) => item !== id))
+        }
+        onClose={() => setCompareModalOpen(false)}
       />
 
       <div className="mt-10">

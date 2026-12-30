@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
   Optional,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -11,6 +12,11 @@ import * as bcrypt from 'bcrypt';
 import { ActivityService } from '../activity/activity.service';
 import { RequestMeta } from '../activity/request-meta';
 import { FirebaseAuthService } from '../notifications/firebase-auth.service';
+import {
+  DEFAULT_AVATAR_CONFIG,
+  sanitizeAvatarConfig,
+  validateDisplayName,
+} from '../users/identity.types';
 import { SafeUser, User, UserRole } from '../users/user.entity';
 import { normalizePhoneNumber, UsersService } from '../users/users.service';
 import { SERVER_BOOT_ID, THIRTY_DAYS_JWT_EXPIRY } from './auth-session';
@@ -22,6 +28,7 @@ import {
   ResetPasswordWithOtpDto,
   VerifyResetOtpDto,
 } from './dto/otp.dto';
+import { UpdateProfileDto } from './dto/profile.dto';
 import { CompleteRegistrationDto, RegisterDto } from './dto/register.dto';
 import { JwtPayload } from './guards/jwt-auth.guard';
 import { OtpChannel, OtpPurpose } from './otp-code.entity';
@@ -138,8 +145,30 @@ export class AuthService {
         BCRYPT_SALT_ROUNDS,
       );
 
+      let validatedDisplayName: string | null = null;
+      if (registerDto.displayName) {
+        const check = validateDisplayName(registerDto.displayName);
+        if (!check.valid) {
+          throw new BadRequestException(check.reason ?? 'Invalid display name.');
+        }
+        const taken = await this.usersService.isDisplayNameTaken?.(
+          check.normalized,
+        );
+        if (taken) {
+          throw new ConflictException(
+            'That display name is already taken. Try another one.',
+          );
+        }
+        validatedDisplayName = check.normalized;
+      }
+
       const createdUser = await this.usersService.create({
         name: registerDto.name.trim(),
+        displayName: validatedDisplayName,
+        persona: registerDto.persona ?? null,
+        avatarConfig: registerDto.avatarConfig
+          ? sanitizeAvatarConfig(registerDto.avatarConfig)
+          : { ...DEFAULT_AVATAR_CONFIG },
         email,
         phoneNumber,
         emailVerified: channel === OtpChannel.EMAIL,
@@ -554,6 +583,79 @@ export class AuthService {
     }
 
     return { user, target };
+  }
+
+  async checkDisplayNameAvailability(
+    rawName: string,
+    currentUserId?: string,
+  ): Promise<{ valid: boolean; available: boolean; reason?: string }> {
+    const check = validateDisplayName(rawName);
+    if (!check.valid) {
+      return { valid: false, available: false, reason: check.reason };
+    }
+    const taken = await this.usersService.isDisplayNameTaken(
+      check.normalized,
+      currentUserId,
+    );
+    if (taken) {
+      return {
+        valid: true,
+        available: false,
+        reason: 'That display name is already taken. Try another one.',
+      };
+    }
+    return { valid: true, available: true };
+  }
+
+  async updateProfile(
+    userId: string,
+    dto: UpdateProfileDto,
+  ): Promise<{ user: SafeUser; message: string }> {
+    const existing = await this.usersService.findById(userId);
+    if (!existing) {
+      throw new NotFoundException('Account not found.');
+    }
+
+    const updates: {
+      displayName?: string | null;
+      persona?: UpdateProfileDto['persona'] | null;
+      avatarConfig?: ReturnType<typeof sanitizeAvatarConfig>;
+    } = {};
+
+    if (dto.displayName !== undefined) {
+      const check = validateDisplayName(dto.displayName);
+      if (!check.valid) {
+        throw new BadRequestException(check.reason ?? 'Invalid display name.');
+      }
+      const taken = await this.usersService.isDisplayNameTaken(
+        check.normalized,
+        userId,
+      );
+      if (taken) {
+        throw new ConflictException(
+          'That display name is already taken. Pick another or regenerate.',
+        );
+      }
+      updates.displayName = check.normalized;
+    }
+
+    if (dto.persona !== undefined) {
+      updates.persona = dto.persona;
+    }
+
+    if (dto.avatarConfig !== undefined) {
+      updates.avatarConfig = sanitizeAvatarConfig(dto.avatarConfig);
+    }
+
+    const updated = await this.usersService.updateProfile(userId, updates);
+    if (!updated) {
+      throw new NotFoundException('Account not found.');
+    }
+
+    return {
+      user: this.usersService.toSafeUser(updated),
+      message: 'CompareX identity saved.',
+    };
   }
 
   private async assertUniqueEmailAndPhone(

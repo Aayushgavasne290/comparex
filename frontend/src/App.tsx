@@ -4,6 +4,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { MaintenanceGate, ToolGate } from './components/SiteGate';
 import { AuthProvider } from './context/AuthContext';
 import { SiteConfigProvider } from './context/SiteConfigContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { AiAssistantPage } from './pages/AiAssistantPage';
 import { CardComparePage } from './pages/CardComparePage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -12,7 +13,9 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { LoanComparePage } from './pages/LoanComparePage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
+import { SharedComparisonPage } from './pages/SharedComparisonPage';
 import { VerifyAccountPage } from './pages/VerifyAccountPage';
 
 const PRIVATE_PORTAL_PATH = __COMPAREX_ADMIN_BASE_PATH__;
@@ -24,9 +27,10 @@ const HiddenPortalPage = lazy(() =>
 
 export function App() {
   return (
-    <AuthProvider>
-      <SiteConfigProvider>
-        <BrowserRouter>
+    <ThemeProvider>
+      <AuthProvider>
+        <SiteConfigProvider>
+          <BrowserRouter>
           <Routes>
             <Route
               path="/login"
@@ -43,6 +47,14 @@ export function App() {
                   <ToolGate tool="FD">
                     <FdComparePage />
                   </ToolGate>
+                </MaintenanceGate>
+              }
+            />
+            <Route
+              path="/shared/:shareToken"
+              element={
+                <MaintenanceGate>
+                  <SharedComparisonPage />
                 </MaintenanceGate>
               }
             />
@@ -80,6 +92,17 @@ export function App() {
                 <MaintenanceGate>
                   <ProtectedRoute>
                     <VerifyAccountPage />
+                  </ProtectedRoute>
+                </MaintenanceGate>
+              }
+            />
+
+            <Route
+              path="/profile"
+              element={
+                <MaintenanceGate>
+                  <ProtectedRoute>
+                    <ProfilePage />
                   </ProtectedRoute>
                 </MaintenanceGate>
               }
@@ -158,8 +181,9 @@ export function App() {
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </BrowserRouter>
-      </SiteConfigProvider>
-    </AuthProvider>
+        </SiteConfigProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

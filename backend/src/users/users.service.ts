@@ -1,10 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import {
+  AvatarConfig,
+  DEFAULT_AVATAR_CONFIG,
+  normalizeDisplayName,
+  PersonaId,
+  sanitizeAvatarConfig,
+} from './identity.types';
 import { SafeUser, User, UserRole } from './user.entity';
 
 export interface CreateUserParams {
   name: string;
+  displayName?: string | null;
+  persona?: PersonaId | null;
+  avatarConfig?: AvatarConfig | null;
   email: string;
   phoneNumber?: string | null;
   emailVerified?: boolean;
@@ -103,6 +113,13 @@ export class UsersService {
 
     const user = this.usersRepository.create({
       name: params.name.trim(),
+      displayName: params.displayName
+        ? normalizeDisplayName(params.displayName)
+        : null,
+      persona: params.persona ?? null,
+      avatarConfig: params.avatarConfig
+        ? sanitizeAvatarConfig(params.avatarConfig)
+        : { ...DEFAULT_AVATAR_CONFIG },
       email: params.email.trim().toLowerCase(),
       phoneNumber: normalizedPhone || null,
       emailVerified: Boolean(params.emailVerified),
@@ -239,6 +256,52 @@ export class UsersService {
     await this.usersRepository.update({ id: userId }, patch);
   }
 
+  async isDisplayNameTaken(
+    displayName: string,
+    excludeUserId?: string,
+  ): Promise<boolean> {
+    const normalized = normalizeDisplayName(displayName).toLowerCase();
+    if (!normalized) return false;
+
+    const qb = this.usersRepository
+      .createQueryBuilder('user')
+      .where('LOWER(user.displayName) = :normalized', { normalized });
+    if (excludeUserId) {
+      qb.andWhere('user.id != :excludeUserId', { excludeUserId });
+    }
+    const existing = await qb.getOne();
+    return Boolean(existing);
+  }
+
+  async updateProfile(
+    userId: string,
+    updates: {
+      displayName?: string | null;
+      persona?: PersonaId | null;
+      avatarConfig?: AvatarConfig | null;
+    },
+  ): Promise<User | null> {
+    const patch: Partial<User> = {};
+    if (updates.displayName !== undefined) {
+      patch.displayName = updates.displayName
+        ? normalizeDisplayName(updates.displayName)
+        : null;
+    }
+    if (updates.persona !== undefined) {
+      patch.persona = updates.persona;
+    }
+    if (updates.avatarConfig !== undefined) {
+      patch.avatarConfig = updates.avatarConfig
+        ? sanitizeAvatarConfig(updates.avatarConfig)
+        : { ...DEFAULT_AVATAR_CONFIG };
+    }
+
+    if (Object.keys(patch).length > 0) {
+      await this.usersRepository.update({ id: userId }, patch);
+    }
+    return this.findById(userId);
+  }
+
   /**
    * Strips sensitive fields before sending user data in API responses.
    */
@@ -246,6 +309,11 @@ export class UsersService {
     return {
       id: user.id,
       name: user.name,
+      displayName: user.displayName ?? null,
+      persona: user.persona ?? null,
+      avatarConfig: user.avatarConfig
+        ? sanitizeAvatarConfig(user.avatarConfig)
+        : null,
       email: user.email,
       phoneNumber: user.phoneNumber ?? null,
       emailVerified: Boolean(user.emailVerified),

@@ -1,11 +1,16 @@
+import { Link } from 'react-router-dom';
 import { HomeHighlights } from '../../api/home';
 import { useSiteConfig } from '../../context/SiteConfigContext';
+import { AvatarConfig, PersonaId } from '../../types/auth';
+import { getPersonaOption } from '../../utils/identity';
 import { HeroDashboardIllustration } from '../illustrations/HeaderIllustrations';
-import { AvatarChoice, UserAvatar } from '../ui/UserAvatar';
+import { CompareXAvatar } from '../ui/CompareXAvatar';
+import { CountUpNumber } from '../ui/CountUpNumber';
 
 interface HeroSectionProps {
-  userName: string;
-  avatarChoice: AvatarChoice;
+  displayName: string;
+  persona?: PersonaId | null;
+  avatarConfig: AvatarConfig;
   highlights: HomeHighlights | null;
   loading: boolean;
 }
@@ -62,12 +67,14 @@ function formatStatRate(value: number | null | undefined): string {
 }
 
 export function HeroSection({
-  userName,
-  avatarChoice,
+  displayName,
+  persona,
+  avatarConfig,
   highlights,
   loading,
 }: HeroSectionProps) {
   const { siteConfig } = useSiteConfig();
+  const personaOption = getPersonaOption(persona);
   const customVerifiedText =
     siteConfig.content.ratesUpdatedLabel?.trim() ||
     highlights?.lastVerifiedText?.trim() ||
@@ -94,18 +101,21 @@ export function HeroSection({
       ? 'bg-emerald-400'
       : 'bg-amber-400';
 
-  const stats = [
+  const stats: Array<{ label: string; value: number | null | undefined; formatted: string }> = [
     {
       label: 'Best FD',
-      value: formatStatRate(highlights?.bestFdRate),
+      value: highlights?.bestFdRate,
+      formatted: formatStatRate(highlights?.bestFdRate),
     },
     {
       label: 'Home loan',
-      value: formatStatRate(highlights?.lowestHomeLoanRate),
+      value: highlights?.lowestHomeLoanRate,
+      formatted: formatStatRate(highlights?.lowestHomeLoanRate),
     },
     {
       label: 'Cashback',
-      value: formatStatRate(highlights?.bestCashbackRate),
+      value: highlights?.bestCashbackRate,
+      formatted: formatStatRate(highlights?.bestCashbackRate),
     },
   ];
 
@@ -136,20 +146,34 @@ export function HeroSection({
           </div>
 
           <div className="mt-6 flex items-center gap-4 sm:gap-5">
-            <UserAvatar
-              choice={avatarChoice}
+            <CompareXAvatar
+              config={avatarConfig}
               size="lg"
               shape="rounded"
+              label={`${displayName} profile avatar`}
               className="ring-2 ring-white/15 shadow-lg"
             />
             <div className="min-w-0 flex-1">
-              <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-white sm:text-4xl lg:text-[2.65rem]">
+              <div className="flex flex-wrap items-center gap-2">
+                {personaOption && (
+                  <span className="inline-flex rounded-full border border-blue-400/30 bg-blue-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-blue-200">
+                    {personaOption.label}
+                  </span>
+                )}
+                <Link
+                  to="/profile"
+                  className="text-[11px] font-medium text-slate-300 underline-offset-2 transition hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                >
+                  Edit identity
+                </Link>
+              </div>
+              <h1 className="mt-1 text-3xl font-bold leading-[1.15] tracking-tight text-white sm:text-4xl lg:text-[2.65rem]">
                 {heroHeading || 'Welcome back,'}
                 <span
-                  title={userName}
+                  title={displayName}
                   className="mt-0.5 block truncate text-[#60a5fa]"
                 >
-                  {userName}
+                  {displayName}
                 </span>
               </h1>
             </div>
@@ -196,7 +220,17 @@ export function HeroSection({
                   />
                 ) : (
                   <p className="mt-1 text-base font-bold tabular-nums text-white sm:text-lg">
-                    {stat.value}
+                    {stat.value !== null &&
+                    stat.value !== undefined &&
+                    !Number.isNaN(stat.value) ? (
+                      <CountUpNumber
+                        value={stat.value}
+                        decimals={2}
+                        suffix="%"
+                      />
+                    ) : (
+                      stat.formatted
+                    )}
                   </p>
                 )}
               </div>

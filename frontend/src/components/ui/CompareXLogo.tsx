@@ -45,7 +45,7 @@ export function CompareXLogo({
       <div className="leading-none">
         <span
           className={`font-bold tracking-tight ${TEXT_SIZE_CLASSES[size]} ${
-            isDark ? 'text-white' : 'text-[#0a1428]'
+            isDark ? 'text-white' : 'text-[#0a1428] dark:text-white'
           }`}
         >
           Compare

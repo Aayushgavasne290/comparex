@@ -3,14 +3,16 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CompareToolKey } from '../api/siteConfig';
 import { useAuth } from '../context/AuthContext';
 import { useSiteConfig } from '../context/SiteConfigContext';
+import {
+  getPersonaOption,
+  getUserDisplayName,
+  resolveAvatarConfig,
+} from '../utils/identity';
 import { extractApiErrorMessage } from '../utils/validation';
 import { Alert } from './ui/Alert';
+import { CompareXAvatar } from './ui/CompareXAvatar';
 import { CompareXLogo } from './ui/CompareXLogo';
-import {
-  AVATAR_OPTIONS,
-  UserAvatar,
-  useUserAvatar,
-} from './ui/UserAvatar';
+import { ThemeToggle } from './ui/ThemeToggle';
 import { AnnouncementBanner } from './AnnouncementBanner';
 import { AvatarPickerDropdown } from './AvatarPickerDropdown';
 import { NotificationBell } from './NotificationBell';
@@ -44,7 +46,6 @@ export function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
-  const { avatarChoice, updateAvatarChoice } = useUserAvatar(user?.id);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -66,6 +67,11 @@ export function Navbar() {
   if (!user) {
     return null;
   }
+
+  const displayName = getUserDisplayName(user);
+  const avatarConfig = resolveAvatarConfig(user);
+  const personaOption = getPersonaOption(user.persona);
+  const verifiedContactOk = Boolean(user.emailVerified && user.phoneVerified);
 
   const navItems: readonly NavItemConfig[] = NAV_ITEMS.filter(
     (item) =>
@@ -153,12 +159,16 @@ export function Navbar() {
             </Link>
           )}
 
+          <ThemeToggle />
+
           <NotificationBell userId={user.id} />
 
           <AvatarPickerDropdown
-            userName={user.name}
-            avatarChoice={avatarChoice}
-            onSelect={updateAvatarChoice}
+            displayName={displayName}
+            email={user.email}
+            persona={user.persona}
+            avatarConfig={avatarConfig}
+            verifiedContactOk={verifiedContactOk}
           />
 
           <button
@@ -185,13 +195,15 @@ export function Navbar() {
           </button>
         </div>
 
-        <button
-          type="button"
-          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((prev) => !prev)}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] md:hidden"
-        >
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle />
+          <button
+            type="button"
+            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] md:hidden"
+          >
           {menuOpen ? (
             <svg
               aria-hidden="true"
@@ -220,7 +232,8 @@ export function Navbar() {
               <line x1="4" y1="18" x2="20" y2="18" />
             </svg>
           )}
-        </button>
+          </button>
+        </div>
       </div>
 
       {menuOpen && (
@@ -228,39 +241,33 @@ export function Navbar() {
           <div className="mb-3 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2.5">
-                <UserAvatar
-                  choice={avatarChoice}
+                <CompareXAvatar
+                  config={avatarConfig}
                   size="sm"
+                  label={`${displayName} avatar`}
                   className="ring-1 ring-slate-200"
                 />
-                <span
-                  title={user.name}
-                  className="truncate text-sm font-semibold text-slate-800"
-                >
-                  {user.name}
-                </span>
+                <div className="min-w-0">
+                  <span
+                    title={displayName}
+                    className="block truncate text-sm font-semibold text-slate-800"
+                  >
+                    {displayName}
+                  </span>
+                  {personaOption && (
+                    <span className="block text-[11px] font-medium text-[#155eef]">
+                      {personaOption.label}
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center gap-1.5" role="group" aria-label="Choose your avatar">
-                {AVATAR_OPTIONS.map((option) => {
-                  const selected = option.id === avatarChoice;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      aria-label={`Select ${option.label} avatar`}
-                      aria-pressed={selected}
-                      onClick={() => updateAvatarChoice(option.id)}
-                      className={`rounded-full p-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] ${
-                        selected
-                          ? 'ring-2 ring-[#155eef]'
-                          : 'opacity-70 hover:opacity-100'
-                      }`}
-                    >
-                      <UserAvatar choice={option.id} size="sm" />
-                    </button>
-                  );
-                })}
-              </div>
+              <Link
+                to="/profile"
+                onClick={() => setMenuOpen(false)}
+                className="shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#155eef] hover:bg-blue-50"
+              >
+                Edit profile
+              </Link>
             </div>
           </div>
 

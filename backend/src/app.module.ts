@@ -16,6 +16,8 @@ import { OtpCode } from './auth/otp-code.entity';
 import { Bank } from './banks/bank.entity';
 import { CardsModule } from './cards/cards.module';
 import { CreditCard } from './cards/credit-card.entity';
+import { ComparisonsModule } from './comparisons/comparisons.module';
+import { SavedComparison } from './comparisons/saved-comparison.entity';
 import { FdProduct } from './fd/fd-product.entity';
 import { FdModule } from './fd/fd.module';
 import { HomeModule } from './home/home.module';
@@ -56,6 +58,7 @@ import { UsersModule } from './users/users.module';
           LoginActivity,
           ComparisonActivity,
           SiteSetting,
+          SavedComparison,
         ],
         synchronize: configService.get<string>('NODE_ENV') !== 'production',
       }),
@@ -69,6 +72,7 @@ import { UsersModule } from './users/users.module';
     FdModule,
     LoansModule,
     CardsModule,
+    ComparisonsModule,
     AnnouncementsModule,
     AiModule,
   ],

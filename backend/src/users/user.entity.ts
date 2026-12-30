@@ -6,6 +6,7 @@ import {
   Entity,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { AvatarConfig, PersonaId } from './identity.types';
 
 /**
  * Roles supported in CompareX.
@@ -23,6 +24,9 @@ export enum UserRole {
 export interface SafeUser {
   id: string;
   name: string;
+  displayName?: string | null;
+  persona?: PersonaId | null;
+  avatarConfig?: AvatarConfig | null;
   email: string;
   phoneNumber: string | null;
   emailVerified: boolean;
@@ -38,6 +42,15 @@ export class User {
 
   @Column({ type: 'varchar', length: 60 })
   name: string;
+
+  @Column({ name: 'display_name', type: 'varchar', length: 24, nullable: true })
+  displayName: string | null;
+
+  @Column({ type: 'varchar', length: 24, nullable: true })
+  persona: PersonaId | null;
+
+  @Column({ name: 'avatar_config', type: 'jsonb', nullable: true })
+  avatarConfig: AvatarConfig | null;
 
   @Column({ type: 'varchar', length: 255, unique: true })
   email: string;

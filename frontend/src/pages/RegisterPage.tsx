@@ -2,10 +2,11 @@ import { FormEvent, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import type { ConfirmationResult } from 'firebase/auth';
 import api from '../api/axios';
+import { updateMyProfile } from '../api/profile';
 import { AuthLayout } from '../components/AuthLayout';
+import { IdentityBuilder } from '../components/auth/IdentityBuilder';
 import { OtpVerifySection } from '../components/auth/OtpStepForms';
 import { Alert } from '../components/ui/Alert';
-import { AnimeAvatar, saveUserAvatar } from '../components/ui/AnimeAvatar';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { PasswordToggle } from '../components/ui/PasswordToggle';
@@ -13,11 +14,11 @@ import { PhoneInput } from '../components/ui/PhoneInput';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { useAuth } from '../context/AuthContext';
 import {
-  ANIME_AVATARS,
-  AnimeAvatarId,
+  DEFAULT_AVATAR_CONFIG,
   OTP_CHANNEL_OPTIONS,
   OtpChannelType,
   RequestOtpResponse,
+  UpdateProfileInput,
 } from '../types/auth';
 import {
   clearFirebaseRecaptcha,
@@ -44,7 +45,7 @@ interface FieldErrors {
 type RegisterStep = 'DETAILS' | 'VERIFY_OTP' | 'SELECT_AVATAR';
 
 export function RegisterPage() {
-  const { user, loading, register } = useAuth();
+  const { user, loading, register, updateCurrentUser } = useAuth();
   const navigate = useNavigate();
 
   const [step, setStep] = useState<RegisterStep>('DETAILS');
@@ -63,7 +64,6 @@ export function RegisterPage() {
     useState<ConfirmationResult | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedAvatar, setSelectedAvatar] = useState<AnimeAvatarId>('akira');
 
   if (!loading && user && step !== 'SELECT_AVATAR') {
     return <Navigate to="/dashboard" replace />;
@@ -176,9 +176,21 @@ export function RegisterPage() {
     setStep('SELECT_AVATAR');
   };
 
-  const handleFinishAvatarSelection = () => {
-    if (user) {
-      saveUserAvatar(user, selectedAvatar);
+  const handleSaveIdentity = async (payload: UpdateProfileInput) => {
+    const res = await updateMyProfile(payload);
+    updateCurrentUser(res.user);
+    navigate('/dashboard', { replace: true });
+  };
+
+  const handleUseDefaultIdentity = async () => {
+    try {
+      const res = await updateMyProfile({
+        persona: 'SAVER',
+        avatarConfig: DEFAULT_AVATAR_CONFIG,
+      });
+      updateCurrentUser(res.user);
+    } catch {
+      // Keep default fallback gracefully if offline.
     }
     navigate('/dashboard', { replace: true });
   };
@@ -188,61 +200,18 @@ export function RegisterPage() {
       <AuthLayout
         activeTab="register"
         eyebrow="Almost done"
-        title="Choose your anime avatar"
-        subtitle="Pick your profile photo—you'll see it whenever you sign in."
+        title="Create your CompareX identity"
+        subtitle="Pick a financial persona, build your local SVG character, and choose a fun display name."
       >
-        <div className="space-y-5">
-          <div
-            role="radiogroup"
-            aria-label="Select your anime profile character"
-            className="grid grid-cols-2 gap-4"
-          >
-            {ANIME_AVATARS.map((avatar) => {
-              const isSelected = selectedAvatar === avatar.id;
-              return (
-                <button
-                  key={avatar.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  onClick={() => setSelectedAvatar(avatar.id)}
-                  className={`relative flex flex-col items-center rounded-2xl border-2 bg-white px-4 py-6 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b4ef6] ${
-                    isSelected
-                      ? 'border-[#0b4ef6] bg-blue-50/40 shadow-sm'
-                      : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/70'
-                  }`}
-                >
-                  {isSelected && (
-                    <span className="absolute right-3 top-3 rounded-full bg-[#0b4ef6] px-2 py-0.5 text-[10px] font-semibold text-white">
-                      Selected
-                    </span>
-                  )}
-                  <AnimeAvatar
-                    avatarId={avatar.id}
-                    size="xl"
-                    className="ring-2 ring-white shadow-sm"
-                  />
-                  <span className="mt-3 text-sm font-bold text-slate-900">
-                    {avatar.label}
-                  </span>
-                  <span className="mt-0.5 text-xs text-slate-500">
-                    {avatar.tagline}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <Button
-            type="button"
-            variant="brand"
-            fullWidth
-            onClick={handleFinishAvatarSelection}
-            className="rounded-xl py-3"
-          >
-            Continue to Dashboard
-          </Button>
-        </div>
+        <IdentityBuilder
+          mode="onboarding"
+          fullName={user.name}
+          initialPersona={user.persona}
+          initialAvatar={user.avatarConfig}
+          initialDisplayName={user.displayName}
+          onSave={handleSaveIdentity}
+          onSkip={handleUseDefaultIdentity}
+        />
       </AuthLayout>
     );
   }
