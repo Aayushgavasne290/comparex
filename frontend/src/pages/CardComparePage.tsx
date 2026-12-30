@@ -9,6 +9,12 @@ import { CardBreakdownModal } from '../components/cards/CardBreakdownModal';
 import { CardPreviewBadge } from '../components/cards/CardPreviewBadge';
 import { CibilScoreGate } from '../components/CibilScoreGate';
 import {
+  CompareColumnItem,
+  CompareDrawerModal,
+  CompareSelectionBar,
+} from '../components/comparisons/CompareDrawerModal';
+import { SaveShareWidget } from '../components/comparisons/SaveShareWidget';
+import {
   EmptyResultsIllustration,
   ErrorReconnectIllustration,
 } from '../components/illustrations/FlowStateIllustrations';
@@ -90,6 +96,8 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
   const [error, setError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [selectedCard, setSelectedCard] = useState<CardMatchItem | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
 
   const inputRefs = useRef<Partial<Record<SpendKey, HTMLInputElement | null>>>(
     {},
@@ -144,6 +152,45 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
     if (cards.length === 0) return 1;
     return Math.max(...cards.map((card) => Math.max(card.netBenefit, 0)), 1);
   }, [cards]);
+
+  const toggleCompareCard = (id: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(id)) return prev.filter((item) => item !== id);
+      if (prev.length >= 3) return [...prev.slice(1), id];
+      return [...prev, id];
+    });
+  };
+
+  const selectedCompareCards: CompareColumnItem[] = useMemo(
+    () =>
+      compareIds
+        .map((id) => cards.find((c) => c.id === id))
+        .filter((c): c is CardMatchItem => Boolean(c))
+        .map((card) => ({
+          id: card.id,
+          name: card.cardName,
+          subtitle: card.bankName,
+          badge: card.cibilEligible
+            ? 'CIBIL Eligible'
+            : `Prefers ${card.minCibilScore}+`,
+          metrics: [
+            { label: 'Best Reward Category', value: card.bestRewardLabel },
+            { label: 'Reward Rate', value: card.rewardRateDisplay },
+            {
+              label: 'Est. Annual Rewards',
+              value: formatInr(card.estimatedAnnualRewards),
+            },
+            { label: 'Annual Fee', value: formatInr(card.annualFee) },
+            { label: 'Fee Break-Even', value: formatFeeBreakEvenText(card) },
+            {
+              label: 'Net Annual Benefit',
+              value: formatInr(card.netBenefit),
+              highlight: true,
+            },
+          ],
+        })),
+    [compareIds, cards],
+  );
 
   const cardFaqs: FaqItem[] = [
     {
@@ -540,7 +587,9 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {cards.map((card, index) => (
+                  {cards.map((card, index) => {
+                    const isSelectedCompare = compareIds.includes(card.id);
+                    return (
                     <tr
                       key={card.id}
                       className="transition hover:bg-slate-50/70"
@@ -600,20 +649,55 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
                         {formatInr(card.netBenefit)}
                       </td>
                       <td className="py-4 pl-3 pr-6 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCard(card)}
-                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#155eef] transition hover:bg-blue-50"
-                        >
-                          Breakdown
-                        </button>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            aria-pressed={isSelectedCompare}
+                            onClick={() => toggleCompareCard(card.id)}
+                            className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                              isSelectedCompare
+                                ? 'border-[#155eef] bg-blue-50 text-[#155eef]'
+                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                            }`}
+                          >
+                            {isSelectedCompare ? 'Selected' : '+ Compare'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCard(card)}
+                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#155eef] transition hover:bg-blue-50"
+                          >
+                            Breakdown
+                          </button>
+                        </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </section>
+
+          <SaveShareWidget
+            tool="CARDS"
+            defaultTitle={`Cards · ${formatInr(totalMonthlySpend)}/mo spend`}
+            inputSummary={{
+              MonthlySpend: formatInr(totalMonthlySpend),
+              Food: formatInr(spend.food),
+              Shopping: formatInr(spend.shopping),
+              Travel: formatInr(spend.travel),
+              CibilScore: cibilScore,
+            }}
+            resultSummary={cards.slice(0, 6).map((c, idx) => ({
+              Rank: `#${idx + 1}`,
+              Card: `${c.bankName} ${c.cardName}`,
+              Rewards: formatInr(c.estimatedAnnualRewards),
+              AnnualFee: formatInr(c.annualFee),
+              BreakEven: formatFeeBreakEvenText(c),
+              NetBenefit: formatInr(c.netBenefit),
+            }))}
+          />
         </>
       ) : (
         <div className="rounded-[20px] border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
@@ -647,6 +731,22 @@ function CardCompareContent({ cibilScore }: { cibilScore: number }) {
         monthlySpend={totalMonthlySpend}
         cibilScore={cibilScore}
         onClose={() => setSelectedCard(null)}
+      />
+
+      <CompareSelectionBar
+        selectedItems={selectedCompareCards}
+        onClear={() => setCompareIds([])}
+        onOpenCompare={() => setCompareModalOpen(true)}
+      />
+
+      <CompareDrawerModal
+        open={compareModalOpen}
+        title="Credit Cards Side-by-Side Compare"
+        items={selectedCompareCards}
+        onRemoveItem={(id) =>
+          setCompareIds((prev) => prev.filter((item) => item !== id))
+        }
+        onClose={() => setCompareModalOpen(false)}
       />
     </main>
   );
