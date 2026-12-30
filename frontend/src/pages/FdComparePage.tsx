@@ -517,41 +517,8 @@ export function FdComparePage() {
                     </div>
                   </div>
 
-                  {/* Best Estimated Maturity Summary Box */}
-                  {bestOffer ? (
-                    <div className="space-y-2.5">
-                      <div className="overflow-hidden rounded-xl border border-emerald-200/70 bg-emerald-50/70 p-4">
-                        <p className="text-xs font-medium text-emerald-700">
-                          Best estimated maturity
-                        </p>
-                        <p className="mt-1 break-all text-xl font-bold tracking-tight tabular-nums text-emerald-900 sm:text-2xl">
-                          {formatInr(bestOffer.maturityAmount)}
-                        </p>
-                        <p className="mt-0.5 break-words text-xs font-medium text-emerald-700">
-                          with {bestOffer.institution.name} ({bestOffer.rate.toFixed(2)}% p.a.)
-                        </p>
-                      </div>
-
-                      {bestRealReturn && (
-                        <div className="rounded-xl border border-blue-200/70 bg-blue-50/60 p-3.5 text-xs">
-                          <p className="font-semibold text-[#0b4ef6]">
-                            Real return (after {taxSlabPercent}% tax &amp; {inflationPercent}% inflation)
-                          </p>
-                          <p className="mt-1 text-base font-bold tabular-nums text-slate-900">
-                            {bestRealReturn.realReturnRatePercent >= 0 ? '+' : ''}
-                            {bestRealReturn.realReturnRatePercent.toFixed(2)}% p.a.
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-slate-600">
-                            Purchasing power maturity:{' '}
-                            <span className="font-semibold tabular-nums text-slate-900">
-                              {formatInr(bestRealReturn.realMaturityValue)}
-                            </span>{' '}
-                            (Post-tax: {formatInr(bestRealReturn.postTaxMaturity)})
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
+                  {/* Validation guidance if inputs are incomplete */}
+                  {!bestOffer && (
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
                       Enter a valid deposit amount and tenure (1–120 months) to
                       compare rates.
@@ -813,6 +780,42 @@ export function FdComparePage() {
                     })}
                   </div>
                 </Card>
+
+                {/* Best Estimated Maturity & Real Return below Interest Graph */}
+                {bestOffer && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="overflow-hidden rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-5 shadow-sm">
+                      <p className="text-xs font-semibold text-emerald-700">
+                        Best estimated maturity
+                      </p>
+                      <p className="mt-1.5 break-all text-2xl font-bold tracking-tight tabular-nums text-emerald-900 sm:text-[1.75rem]">
+                        {formatInr(bestOffer.maturityAmount)}
+                      </p>
+                      <p className="mt-1 break-words text-xs font-medium text-emerald-700">
+                        with {bestOffer.institution.name} ({bestOffer.rate.toFixed(2)}% p.a. · +{formatInr(bestOffer.interestEarned)} interest)
+                      </p>
+                    </div>
+
+                    {bestRealReturn && (
+                      <div className="overflow-hidden rounded-2xl border border-blue-200/80 bg-blue-50/70 p-5 shadow-sm">
+                        <p className="text-xs font-semibold text-[#0b4ef6]">
+                          Real return (after {taxSlabPercent}% tax &amp; {inflationPercent}% inflation)
+                        </p>
+                        <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-slate-900 sm:text-[1.75rem]">
+                          {bestRealReturn.realReturnRatePercent >= 0 ? '+' : ''}
+                          {bestRealReturn.realReturnRatePercent.toFixed(2)}% p.a.
+                        </p>
+                        <p className="mt-1 text-xs text-slate-600">
+                          Purchasing power:{' '}
+                          <span className="font-semibold tabular-nums text-slate-900">
+                            {formatInr(bestRealReturn.realMaturityValue)}
+                          </span>{' '}
+                          (Post-tax: {formatInr(bestRealReturn.postTaxMaturity)})
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Side-by-Side Comparison Table */}
                 <Card className="overflow-hidden">
