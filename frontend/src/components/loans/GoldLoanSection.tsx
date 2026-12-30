@@ -1,0 +1,329 @@
+import { useMemo, useState } from 'react';
+import { formatInr } from '../../data/fdRates';
+import {
+  calculateGoldLoanOffers,
+  calculateMaxEligibleGoldLoan,
+  GOLD_RATE_PER_GRAM_INR,
+  GoldLoanSchemeType,
+  GoldPurity,
+  RBI_MAX_GOLD_LTV_PERCENT,
+} from '../../data/goldLoans';
+import { BankLogo } from '../fd/BankLogo';
+import { Card } from '../ui/Card';
+
+interface GoldLoanSectionProps {
+  cibilScore: number;
+  onOpenCibilModal: () => void;
+}
+
+const SCHEME_FILTERS: readonly {
+  value: GoldLoanSchemeType | 'ALL';
+  label: string;
+}[] = [
+  { value: 'ALL', label: 'All Schemes' },
+  { value: 'EMI', label: 'EMI Monthly' },
+  { value: 'BULLET', label: 'Bullet Maturity' },
+  { value: 'OVERDRAFT', label: 'Overdraft Flexi' },
+] as const;
+
+const TENURE_OPTIONS = [6, 12, 24, 36] as const;
+
+const SCHEME_BADGE_CLASS: Record<GoldLoanSchemeType, string> = {
+  EMI: 'bg-blue-50 text-[#155eef]',
+  BULLET: 'bg-amber-50 text-amber-800',
+  OVERDRAFT: 'bg-emerald-50 text-emerald-700',
+};
+
+export function GoldLoanSection({
+  cibilScore,
+  onOpenCibilModal,
+}: GoldLoanSectionProps) {
+  const [goldGramsInput, setGoldGramsInput] = useState('50');
+  const [purity, setPurity] = useState<GoldPurity>('22K');
+  const [loanAmountInput, setLoanAmountInput] = useState('250000');
+  const [tenureMonths, setTenureMonths] = useState<number>(12);
+  const [schemeFilter, setSchemeFilter] = useState<GoldLoanSchemeType | 'ALL'>(
+    'ALL',
+  );
+
+  const goldGrams = Number(goldGramsInput.replace(/[^\d.]/g, '')) || 0;
+  const goldEstimate = useMemo(
+    () => calculateMaxEligibleGoldLoan(goldGrams, purity),
+    [goldGrams, purity],
+  );
+
+  const principal = useMemo(() => {
+    const parsed = Number(loanAmountInput.replace(/\D/g, ''));
+    return Number.isFinite(parsed) && parsed >= 5000 ? parsed : 0;
+  }, [loanAmountInput]);
+
+  const offers = useMemo(
+    () =>
+      calculateGoldLoanOffers({
+        principal,
+        tenureMonths,
+        schemeFilter,
+      }),
+    [principal, tenureMonths, schemeFilter],
+  );
+
+  return (
+    <section
+      id="gold-loan-section"
+      aria-labelledby="gold-loan-heading"
+      className="mt-10 scroll-mt-24 space-y-5"
+    >
+      <Card className="cx-card-lift overflow-hidden p-6 sm:p-7">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#155eef]">
+                Gold Loan &amp; Credit Builder
+              </p>
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                22K: {formatInr(GOLD_RATE_PER_GRAM_INR['22K'])}/g · 24K:{' '}
+                {formatInr(GOLD_RATE_PER_GRAM_INR['24K'])}/g
+              </span>
+            </div>
+            <h2
+              id="gold-loan-heading"
+              className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900"
+            >
+              Gold Loan rates by bank &amp; repayment type
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-slate-500">
+              Compare EMI, Bullet Repayment, and Overdraft gold loans (up to{' '}
+              {RBI_MAX_GOLD_LTV_PERCENT}% RBI LTV cap). Secured approval also
+              helps customers build a strong CIBIL track record.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenCibilModal}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+          >
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            {cibilScore < 720
+              ? `Low CIBIL (${cibilScore})? Boost via Gold Loan`
+              : 'How Gold Loan Builds CIBIL'}
+          </button>
+        </div>
+
+        {/* Gold Value / LTV + Loan Controls */}
+        <div className="mt-6 grid gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 lg:grid-cols-4">
+          <div>
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="gold-grams"
+                className="text-xs font-semibold text-slate-700"
+              >
+                Gold Weight (grams)
+              </label>
+              <div className="flex gap-1">
+                {(['22K', '24K'] as const).map((karat) => (
+                  <button
+                    key={karat}
+                    type="button"
+                    onClick={() => setPurity(karat)}
+                    className={`rounded px-2 py-0.5 text-[10px] font-bold transition ${
+                      purity === karat
+                        ? 'bg-[#155eef] text-white'
+                        : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                    }`}
+                  >
+                    {karat}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <input
+              id="gold-grams"
+              type="text"
+              inputMode="decimal"
+              value={goldGramsInput}
+              onChange={(e) =>
+                setGoldGramsInput(e.target.value.replace(/[^\d.]/g, '').slice(0, 6))
+              }
+              className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold tabular-nums text-slate-900 focus:border-[#155eef] focus:outline-none"
+            />
+            <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
+              <span>Max 75% LTV: {formatInr(goldEstimate.maxLoan)}</span>
+              {goldEstimate.maxLoan >= 5000 && (
+                <button
+                  type="button"
+                  onClick={() => setLoanAmountInput(String(goldEstimate.maxLoan))}
+                  className="font-semibold text-[#155eef] hover:underline"
+                >
+                  Apply
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="gold-loan-amount"
+              className="block text-xs font-semibold text-slate-700"
+            >
+              Gold Loan Amount
+            </label>
+            <div className="relative mt-1.5">
+              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-semibold text-slate-400">
+                ₹
+              </span>
+              <input
+                id="gold-loan-amount"
+                type="text"
+                inputMode="numeric"
+                value={loanAmountInput}
+                onChange={(e) =>
+                  setLoanAmountInput(e.target.value.replace(/\D/g, '').slice(0, 8))
+                }
+                className="block w-full rounded-xl border border-slate-200 bg-white py-2 pl-7 pr-3 text-sm font-semibold tabular-nums text-slate-900 focus:border-[#155eef] focus:outline-none"
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              Gold value ({purity}): {formatInr(goldEstimate.marketValue)}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold text-slate-700">Tenure</p>
+            <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+              {TENURE_OPTIONS.map((months) => (
+                <button
+                  key={months}
+                  type="button"
+                  onClick={() => setTenureMonths(months)}
+                  className={`rounded-xl py-2 text-xs font-semibold transition ${
+                    tenureMonths === months
+                      ? 'bg-[#155eef] text-white'
+                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {months}m
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              Short tenures build quick credit record
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold text-slate-700">
+              Repayment Type
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {SCHEME_FILTERS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setSchemeFilter(option.value)}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                    schemeFilter === option.value
+                      ? 'bg-[#0f172a] text-white'
+                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Comparison Table */}
+        <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-200/80">
+          <table className="min-w-full divide-y divide-slate-200 text-left">
+            <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="py-3 pl-4 pr-3">Lender &amp; Scheme</th>
+                <th className="px-3 py-3">Type</th>
+                <th className="px-3 py-3">Rate p.a.</th>
+                <th className="px-3 py-3">Est. Outflow</th>
+                <th className="px-3 py-3">Total Interest + Fee</th>
+                <th className="px-3 py-3">CIBIL Advantage</th>
+                <th className="py-3 pl-3 pr-4 text-right">Official</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-sm">
+              {offers.map((offer) => (
+                <tr key={offer.id} className="transition hover:bg-slate-50/80">
+                  <td className="py-3 pl-4 pr-3">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`w-5 shrink-0 text-xs font-bold ${
+                          offer.rank === 1 ? 'text-emerald-700' : 'text-slate-400'
+                        }`}
+                      >
+                        #{offer.rank}
+                      </span>
+                      <BankLogo
+                        src={offer.logoPath}
+                        name={offer.bankName}
+                        size="sm"
+                      />
+                      <div className="min-w-[140px]">
+                        <p className="font-semibold text-slate-900">
+                          {offer.bankName}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {offer.schemeLabel}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td className="whitespace-nowrap px-3 py-3">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        SCHEME_BADGE_CLASS[offer.schemeType]
+                      }`}
+                    >
+                      {offer.schemeType}
+                    </span>
+                  </td>
+
+                  <td className="whitespace-nowrap px-3 py-3 font-bold tabular-nums text-emerald-700">
+                    {offer.interestRate.toFixed(2)}%
+                  </td>
+
+                  <td className="whitespace-nowrap px-3 py-3 font-semibold tabular-nums text-slate-900">
+                    {formatInr(offer.monthlyOutflow)}
+                    <span className="text-xs font-normal text-slate-400">
+                      {offer.schemeType === 'BULLET' ? '/mo avg' : '/mo'}
+                    </span>
+                  </td>
+
+                  <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums text-slate-700">
+                    <span className="font-semibold text-slate-900">
+                      {formatInr(offer.totalInterest)}
+                    </span>{' '}
+                    + {formatInr(offer.processingFee)} fee
+                  </td>
+
+                  <td className="px-3 py-3 text-xs text-slate-600">
+                    {offer.cibilNote}
+                  </td>
+
+                  <td className="whitespace-nowrap py-3 pl-3 pr-4 text-right text-xs">
+                    <a
+                      href={offer.officialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#155eef] hover:underline"
+                    >
+                      Details ↗
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </section>
+  );
+}
