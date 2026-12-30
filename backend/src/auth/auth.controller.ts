@@ -5,7 +5,9 @@ import {
   HttpCode,
   HttpStatus,
   Optional,
+  Patch,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -38,6 +40,10 @@ import {
   ResetPasswordWithOtpDto,
   VerifyResetOtpDto,
 } from './dto/otp.dto';
+import {
+  CheckDisplayNameQueryDto,
+  UpdateProfileDto,
+} from './dto/profile.dto';
 import { CompleteRegistrationDto, RegisterDto } from './dto/register.dto';
 import { AuthenticatedRequest, JwtAuthGuard } from './guards/jwt-auth.guard';
 
@@ -174,6 +180,25 @@ export class AuthController {
       getBaseCookieOptions(this.isProduction()),
     );
     return { message: 'Logged out successfully' };
+  }
+
+  @Get('profile/check-name')
+  @UseGuards(JwtAuthGuard)
+  async checkDisplayName(
+    @Req() req: AuthenticatedRequest,
+    @Query() query: CheckDisplayNameQueryDto,
+  ): Promise<{ valid: boolean; available: boolean; reason?: string }> {
+    return this.authService.checkDisplayNameAvailability(query.name, req.user.id);
+  }
+
+  @Patch('profile')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async updateProfile(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: UpdateProfileDto,
+  ): Promise<{ user: SafeUser; message: string }> {
+    return this.authService.updateProfile(req.user.id, dto);
   }
 
   @Get('me')
