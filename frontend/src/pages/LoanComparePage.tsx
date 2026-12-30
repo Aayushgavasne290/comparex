@@ -7,6 +7,8 @@ import {
   ErrorReconnectIllustration,
 } from '../components/illustrations/FlowStateIllustrations';
 import { BankBadge } from '../components/loans/BankBadge';
+import { GoldLoanCibilModal } from '../components/loans/GoldLoanCibilModal';
+import { GoldLoanSection } from '../components/loans/GoldLoanSection';
 import { LoanBreakdownModal } from '../components/loans/LoanBreakdownModal';
 import { Navbar } from '../components/Navbar';
 import { formatInr } from '../data/fdRates';
@@ -66,6 +68,26 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
   const [selectedOffer, setSelectedOffer] = useState<LoanOfferItem | null>(
     null,
   );
+  const [goldCibilModalOpen, setGoldCibilModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (cibilScore >= 720) return;
+    try {
+      const key = 'comparex_gold_cibil_prompted';
+      if (window.sessionStorage.getItem(key) !== '1') {
+        window.sessionStorage.setItem(key, '1');
+        setGoldCibilModalOpen(true);
+      }
+    } catch {
+      // Ignore storage failures
+    }
+  }, [cibilScore]);
+
+  const scrollToGoldLoans = () => {
+    document
+      .getElementById('gold-loan-section')
+      ?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   const activeCategory = useMemo(
     () =>
@@ -150,18 +172,58 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
-      <div className="mb-7">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#155eef]">
-          Loans &amp; EMI
-        </p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900 sm:text-[2.15rem]">
-          Compare total borrowing cost
-        </h1>
-        <p className="mt-1.5 text-sm text-slate-500 sm:text-base">
-          See how interest rates and processing fees affect your EMI and
-          lifetime borrowing cost.
-        </p>
+      <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#155eef]">
+            Loans &amp; EMI
+          </p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900 sm:text-[2.15rem]">
+            Compare total borrowing cost
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-500 sm:text-base">
+            See how interest rates and processing fees affect your EMI and
+            lifetime borrowing cost.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={scrollToGoldLoans}
+            className="rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-[#155eef] transition hover:bg-blue-100"
+          >
+            Gold Loan Rates &amp; 75% LTV ↓
+          </button>
+          <button
+            type="button"
+            onClick={() => setGoldCibilModalOpen(true)}
+            className="rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+          >
+            Build CIBIL via Gold Loan
+          </button>
+        </div>
       </div>
+
+      {cibilScore < 720 && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-blue-50/40 px-5 py-3.5 shadow-sm">
+          <div className="min-w-0">
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+              CIBIL Builder Tip · Score {cibilScore}
+            </p>
+            <p className="mt-0.5 text-sm text-slate-700">
+              Many borrowers with lower CIBIL scores use a secured Gold Loan and
+              pay EMIs regularly to build a stronger CIBIL record.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setGoldCibilModalOpen(true)}
+            className="shrink-0 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+          >
+            See How It Works
+          </button>
+        </div>
+      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[330px_minmax(0,1fr)]">
         <section
@@ -502,6 +564,11 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
         </div>
       </div>
 
+      <GoldLoanSection
+        cibilScore={cibilScore}
+        onOpenCibilModal={() => setGoldCibilModalOpen(true)}
+      />
+
       <AiFaqSection
         title="CompareX FAQ Assistant"
         contextSummary={`Using your live ${activeCategory.label.toLowerCase()} comparison`}
@@ -525,6 +592,16 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
         tenureYears={tenureYears}
         cibilScore={cibilScore}
         onClose={() => setSelectedOffer(null)}
+      />
+
+      <GoldLoanCibilModal
+        open={goldCibilModalOpen}
+        cibilScore={cibilScore}
+        onClose={() => setGoldCibilModalOpen(false)}
+        onCompareGoldLoans={() => {
+          setGoldCibilModalOpen(false);
+          scrollToGoldLoans();
+        }}
       />
     </main>
   );
