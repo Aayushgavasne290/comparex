@@ -1,4 +1,4 @@
-import { calculateLoanEmi } from './loan-calculator';
+import { calculateLoanEmi, simulateLoanPrepayment } from './loan-calculator';
 
 describe('calculateLoanEmi', () => {
   it('computes EMI, interest, fixed fee, and total cost accurately', () => {
@@ -25,5 +25,27 @@ describe('calculateLoanEmi', () => {
     expect(result.emi).toBe(10000);
     expect(result.totalInterest).toBe(0);
     expect(result.totalCost).toBe(120000);
+  });
+});
+
+describe('simulateLoanPrepayment', () => {
+  it('reduces total interest and loan tenure when extra monthly payment is added', () => {
+    const sim = simulateLoanPrepayment(3000000, 8.5, 180, 5000);
+
+    expect(sim.baseMonths).toBe(180);
+    expect(sim.newMonths).toBeLessThan(sim.baseMonths);
+    expect(sim.monthsSaved).toBeGreaterThan(20);
+    expect(sim.interestSaved).toBeGreaterThan(300000);
+    expect(sim.yearlySchedule.length).toBe(15);
+    const lastYear = sim.yearlySchedule[sim.yearlySchedule.length - 1];
+    expect(lastYear.endingBalancePrepay).toBe(0);
+  });
+
+  it('matches base schedule when extra monthly payment is 0', () => {
+    const sim = simulateLoanPrepayment(1000000, 9.0, 60, 0);
+
+    expect(sim.monthsSaved).toBe(0);
+    expect(sim.interestSaved).toBe(0);
+    expect(sim.newTotalInterest).toBe(sim.baseTotalInterest);
   });
 });
