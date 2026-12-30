@@ -387,26 +387,6 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
                 <span>{activeCategory.maxYears} years</span>
               </div>
             </div>
-
-            <div className="rounded-2xl bg-emerald-50/80 p-4">
-              <p className="text-xs font-semibold text-emerald-700">
-                Lowest estimated EMI
-              </p>
-              {loading ? (
-                <div className="mt-2 h-7 w-32 animate-pulse rounded bg-emerald-200/70" />
-              ) : bestOffer ? (
-                <>
-                  <p className="mt-1 text-xl font-bold tabular-nums text-emerald-800">
-                    {formatInr(bestOffer.emi)}/mo
-                  </p>
-                  <p className="mt-0.5 text-xs text-emerald-700">
-                    with {bestOffer.bankName}
-                  </p>
-                </>
-              ) : (
-                <p className="mt-1 text-lg font-bold text-emerald-800">—</p>
-              )}
-            </div>
           </div>
         </section>
 
@@ -436,6 +416,10 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
             <div className="space-y-6">
               <div className="h-28 animate-pulse rounded-[20px] border border-slate-200 bg-white" />
               <div className="h-64 animate-pulse rounded-[20px] border border-slate-200 bg-white" />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+                <div className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+              </div>
             </div>
           ) : bestOffer ? (
             <>
@@ -519,6 +503,33 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
                   })}
                 </div>
               </section>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/80 p-5 shadow-sm">
+                  <p className="text-xs font-semibold text-emerald-700">
+                    Lowest estimated EMI
+                  </p>
+                  <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-emerald-900 sm:text-[1.75rem]">
+                    {formatInr(bestOffer.emi)}
+                    <span className="text-sm font-semibold text-emerald-700">/mo</span>
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-emerald-700">
+                    with {bestOffer.bankName} ({bestOffer.interestRate.toFixed(2)}% p.a.)
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 p-5 shadow-sm">
+                  <p className="text-xs font-semibold text-[#155eef]">
+                    Lowest total borrowing cost
+                  </p>
+                  <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-slate-900 sm:text-[1.75rem]">
+                    {formatInr(bestOffer.totalCost)}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Interest {formatInr(bestOffer.totalInterest)} · Fee {formatInr(bestOffer.processingFee)}
+                  </p>
+                </div>
+              </div>
 
               <section
                 aria-label="Side-by-side results"
