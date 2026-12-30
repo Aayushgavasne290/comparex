@@ -242,6 +242,26 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
     summary:
       'RBI entitles every individual to one free full credit report per calendar year from each bureau (CIBIL, Experian, Equifax, CRIF) and requires bureaus to fix disputed errors within 30 days (or pay Rs 100/day). If a bank, NBFC, or card issuer fails to resolve a complaint within 30 days, file free escalation at cms.rbi.org.in. Full handbook available at /docs/rbi-consumer-guidelines-handbook.pdf.',
   },
+  {
+    id: 'gold-loans',
+    topic: 'Gold Loans, 75% LTV & CIBIL Building',
+    keywords: [
+      'gold',
+      'gold loan',
+      'ltv',
+      'jewelry',
+      'jewellery',
+      'bullet',
+      'overdraft',
+      'muthoot',
+      '22k',
+      '24k',
+      'low cibil',
+      'build cibil',
+    ],
+    summary:
+      'The Gold Loan section on /loans compares EMI, Bullet Repayment, and Overdraft Gold Loans across SBI, Bank of Baroda, Canara Bank, HDFC Bank, ICICI Bank, Axis Bank, Federal Bank, and Muthoot Finance using the RBI 75% Loan-to-Value (LTV) cap on 22K/24K gold. Because gold loans are secured by collateral, borrowers with low CIBIL scores often qualify and strengthen their CIBIL history through regular on-time monthly payments.',
+  },
 ];
 
 const GREETING_PATTERNS = [
@@ -302,6 +322,10 @@ const BANKING_AND_PROJECT_TERMS = [
   'vehicle loan',
   'car loan',
   'personal loan',
+  'gold loan',
+  'gold',
+  'ltv',
+  'savings account',
   'mortgage',
   'borrow',
   'borrowing',

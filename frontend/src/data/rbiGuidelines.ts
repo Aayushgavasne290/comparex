@@ -90,6 +90,17 @@ export const RBI_GUIDELINES: readonly RbiGuidelineRule[] = [
 
 export const RBI_NOTIFICATION_UPDATES: readonly AnnouncementItem[] = [
   {
+    id: 'feature-gold-loan-cibil',
+    title: 'Credit Tip: Build a Strong CIBIL Score via Gold Loan',
+    message:
+      'Many borrowers with low CIBIL scores use secured Gold Loans (up to 75% RBI LTV), pay monthly EMIs regularly, and build a positive CIBIL track record.',
+    type: 'SUCCESS',
+    isActive: true,
+    startsAt: null,
+    endsAt: null,
+    createdAt: '2026-12-30T14:30:00.000Z',
+  },
+  {
     id: 'rbi-guideline-kfs',
     title: 'RBI Guideline: Key Fact Statement (KFS) for Loans',
     message:

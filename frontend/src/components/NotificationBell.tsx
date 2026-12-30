@@ -251,6 +251,11 @@ export function NotificationBell({
                                 RBI
                               </span>
                             )}
+                            {item.id.startsWith('feature-') && (
+                              <span className="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-700">
+                                Credit Tip
+                              </span>
+                            )}
                             <p className="truncate text-xs font-bold text-slate-900">
                               {item.title}
                             </p>
