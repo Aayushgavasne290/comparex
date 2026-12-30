@@ -2,15 +2,28 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchFdInstitutions, trackFdComparison } from '../api/fd';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
+import {
+  CompareColumnItem,
+  CompareDrawerModal,
+  CompareSelectionBar,
+} from '../components/comparisons/CompareDrawerModal';
+import { SaveShareWidget } from '../components/comparisons/SaveShareWidget';
 import { BankLogo } from '../components/fd/BankLogo';
+import { FdLadderSection } from '../components/fd/FdLadderSection';
 import { SavingsComparisonSection } from '../components/fd/SavingsComparisonSection';
 import { SiteFooter } from '../components/home/SiteFooter';
 import { FdGrowthIllustration } from '../components/illustrations/HeaderIllustrations';
-import { AnimeAvatar, getUserAvatar } from '../components/ui/AnimeAvatar';
 import { Card } from '../components/ui/Card';
+import { CompareXAvatar } from '../components/ui/CompareXAvatar';
 import { CompareXLogo } from '../components/ui/CompareXLogo';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
+import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { useAuth } from '../context/AuthContext';
+import {
+  calculateFdRealReturn,
+  explainFdRanking,
+} from '../utils/financeCalculators';
+import { getUserDisplayName, resolveAvatarConfig } from '../utils/identity';
 import {
   BANK_FD_INSTITUTIONS,
   BankFdInstitution,
@@ -45,6 +58,10 @@ export function FdComparePage() {
   const [durationUnit, setDurationUnit] = useState<DurationUnit>('YEARS');
   const [category, setCategory] = useState<CustomerCategory>('REGULAR');
   const [typeFilter, setTypeFilter] = useState<InstitutionType | 'ALL'>('ALL');
+  const [taxSlabPercent, setTaxSlabPercent] = useState<number>(20);
+  const [inflationPercent, setInflationPercent] = useState<number>(6);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [selectedOffer, setSelectedOffer] = useState<CalculatedFdOffer | null>(
     null,
   );
@@ -119,6 +136,72 @@ export function FdComparePage() {
   const bestOffer = offers[0] ?? null;
   const maxInterest = bestOffer ? Math.max(bestOffer.interestEarned, 1) : 1;
 
+  const bestRealReturn = useMemo(() => {
+    if (!bestOffer || principal <= 0 || durationMonths <= 0) return null;
+    return calculateFdRealReturn({
+      principal,
+      maturityAmount: bestOffer.maturityAmount,
+      durationMonths,
+      taxSlabPercent,
+      inflationPercent,
+    });
+  }, [bestOffer, principal, durationMonths, taxSlabPercent, inflationPercent]);
+
+  const toggleCompareOffer = (id: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(id)) return prev.filter((item) => item !== id);
+      if (prev.length >= 3) return [...prev.slice(1), id];
+      return [...prev, id];
+    });
+  };
+
+  const selectedCompareItems: CompareColumnItem[] = useMemo(
+    () =>
+      compareIds
+        .map((id) => offers.find((o) => o.institution.id === id))
+        .filter((o): o is CalculatedFdOffer => Boolean(o))
+        .map((offer) => {
+          const rr = calculateFdRealReturn({
+            principal,
+            maturityAmount: offer.maturityAmount,
+            durationMonths,
+            taxSlabPercent,
+            inflationPercent,
+          });
+          return {
+            id: offer.institution.id,
+            name: offer.institution.name,
+            subtitle: `${offer.slabLabel} · ${offer.institution.ratingLabel}`,
+            badge: `Rank #${offer.rank}`,
+            metrics: [
+              { label: 'Interest Rate', value: `${offer.rate.toFixed(2)}% p.a.` },
+              {
+                label: 'Gross Maturity',
+                value: formatInr(offer.maturityAmount),
+                highlight: true,
+              },
+              { label: 'Interest Earned', value: formatInr(offer.interestEarned) },
+              {
+                label: `After Tax (${taxSlabPercent}%)`,
+                value: `${formatInr(rr.postTaxMaturity)} (${rr.postTaxCagrPercent.toFixed(2)}%)`,
+              },
+              {
+                label: `Real Return (${inflationPercent}% infl.)`,
+                value: `${rr.realReturnRatePercent.toFixed(2)}% p.a. (${formatInr(rr.realMaturityValue)})`,
+                highlight: rr.beatsInflation,
+              },
+              {
+                label: 'DICGC Insurance',
+                value: offer.isDicgcCovered
+                  ? `${formatInr(offer.dicgcCoveredAmount)} covered`
+                  : 'Not covered (NBFC)',
+              },
+            ],
+          };
+        }),
+    [compareIds, offers, principal, durationMonths, taxSlabPercent, inflationPercent],
+  );
+
   const hasMaturityAboveLimit = useMemo(
     () =>
       offers.some(
@@ -178,13 +261,20 @@ export function FdComparePage() {
           </nav>
 
           <div className="flex items-center gap-3 py-2.5">
+            <ThemeToggle />
             {user ? (
               <Link
                 to="/dashboard"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               >
-                <AnimeAvatar avatarId={getUserAvatar(user)} size="sm" />
-                <span>Dashboard</span>
+                <CompareXAvatar
+                  config={resolveAvatarConfig(user)}
+                  size="sm"
+                  label={`${getUserDisplayName(user)} avatar`}
+                />
+                <span className="max-w-[120px] truncate">
+                  {getUserDisplayName(user)}
+                </span>
               </Link>
             ) : (
               <Link
@@ -378,18 +468,88 @@ export function FdComparePage() {
                     onChange={setTypeFilter}
                   />
 
+                  {/* Tax Slab & Inflation for Real Return */}
+                  <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-700">
+                        Income tax slab (Real return)
+                      </p>
+                      <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+                        {[0, 5, 20, 30].map((slab) => (
+                          <button
+                            key={slab}
+                            type="button"
+                            onClick={() => setTaxSlabPercent(slab)}
+                            className={`rounded-lg border py-1 text-xs font-semibold transition ${
+                              taxSlabPercent === slab
+                                ? 'border-[#0b4ef6] bg-[#0b4ef6] text-white'
+                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                            }`}
+                          >
+                            {slab}%
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between text-xs">
+                        <label
+                          htmlFor="fd-inflation-rate"
+                          className="font-semibold text-slate-700"
+                        >
+                          Inflation rate
+                        </label>
+                        <span className="font-bold tabular-nums text-[#0b4ef6]">
+                          {inflationPercent}% p.a.
+                        </span>
+                      </div>
+                      <input
+                        id="fd-inflation-rate"
+                        type="range"
+                        min={0}
+                        max={12}
+                        step={0.5}
+                        value={inflationPercent}
+                        onChange={(e) => setInflationPercent(Number(e.target.value))}
+                        className="mt-1.5 h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-[#0b4ef6]"
+                      />
+                    </div>
+                  </div>
+
                   {/* Best Estimated Maturity Summary Box */}
                   {bestOffer ? (
-                    <div className="overflow-hidden rounded-xl border border-emerald-200/70 bg-emerald-50/70 p-4">
-                      <p className="text-xs font-medium text-emerald-700">
-                        Best estimated maturity
-                      </p>
-                      <p className="mt-1 break-all text-xl font-bold tracking-tight tabular-nums text-emerald-900 sm:text-2xl">
-                        {formatInr(bestOffer.maturityAmount)}
-                      </p>
-                      <p className="mt-0.5 break-words text-xs font-medium text-emerald-700">
-                        with {bestOffer.institution.name} ({bestOffer.rate.toFixed(2)}% p.a.)
-                      </p>
+                    <div className="space-y-2.5">
+                      <div className="overflow-hidden rounded-xl border border-emerald-200/70 bg-emerald-50/70 p-4">
+                        <p className="text-xs font-medium text-emerald-700">
+                          Best estimated maturity
+                        </p>
+                        <p className="mt-1 break-all text-xl font-bold tracking-tight tabular-nums text-emerald-900 sm:text-2xl">
+                          {formatInr(bestOffer.maturityAmount)}
+                        </p>
+                        <p className="mt-0.5 break-words text-xs font-medium text-emerald-700">
+                          with {bestOffer.institution.name} ({bestOffer.rate.toFixed(2)}% p.a.)
+                        </p>
+                      </div>
+
+                      {bestRealReturn && (
+                        <div className="rounded-xl border border-blue-200/70 bg-blue-50/60 p-3.5 text-xs">
+                          <p className="font-semibold text-[#0b4ef6]">
+                            Real return (after {taxSlabPercent}% tax &amp; {inflationPercent}% inflation)
+                          </p>
+                          <p className="mt-1 text-base font-bold tabular-nums text-slate-900">
+                            {bestRealReturn.realReturnRatePercent >= 0 ? '+' : ''}
+                            {bestRealReturn.realReturnRatePercent.toFixed(2)}% p.a.
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-600">
+                            Purchasing power maturity:{' '}
+                            <span className="font-semibold tabular-nums text-slate-900">
+                              {formatInr(bestRealReturn.realMaturityValue)}
+                            </span>{' '}
+                            (Post-tax: {formatInr(bestRealReturn.postTaxMaturity)})
+                          </p>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
@@ -427,6 +587,12 @@ export function FdComparePage() {
                           <h2 className="mt-1 truncate text-lg font-bold text-slate-900">
                             {bestOffer.institution.name}
                           </h2>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                            <span className="font-semibold text-slate-800">
+                              Why is this ranked #1?{' '}
+                            </span>
+                            {explainFdRanking(bestOffer, offers)}
+                          </p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                             {bestOffer.isDicgcCovered ? (
                               <span
@@ -671,7 +837,18 @@ export function FdComparePage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-sm">
-                        {offers.map((offer) => (
+                        {offers.map((offer) => {
+                          const realMetric = calculateFdRealReturn({
+                            principal,
+                            maturityAmount: offer.maturityAmount,
+                            durationMonths,
+                            taxSlabPercent,
+                            inflationPercent,
+                          });
+                          const isSelectedCompare = compareIds.includes(
+                            offer.institution.id,
+                          );
+                          return (
                           <tr
                             key={offer.institution.id}
                             className="transition hover:bg-slate-50/80"
@@ -715,8 +892,14 @@ export function FdComparePage() {
                               </div>
                             </td>
 
-                            <td className="whitespace-nowrap px-2.5 py-3 font-bold tabular-nums text-emerald-700">
-                              {offer.rate.toFixed(2)}%
+                            <td className="whitespace-nowrap px-2.5 py-3">
+                              <p className="font-bold tabular-nums text-emerald-700">
+                                {offer.rate.toFixed(2)}%
+                              </p>
+                              <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
+                                Real {realMetric.realReturnRatePercent >= 0 ? '+' : ''}
+                                {realMetric.realReturnRatePercent.toFixed(1)}%
+                              </p>
                             </td>
 
                             <td className="whitespace-nowrap px-2.5 py-3">
@@ -724,7 +907,8 @@ export function FdComparePage() {
                                 {formatInr(offer.maturityAmount)}
                               </p>
                               <p className="mt-0.5 text-[11px] font-medium tabular-nums text-slate-500">
-                                +{formatInr(offer.interestEarned)} interest
+                                +{formatInr(offer.interestEarned)} · Post-tax{' '}
+                                {formatInr(realMetric.postTaxMaturity)}
                               </p>
                             </td>
 
@@ -756,21 +940,65 @@ export function FdComparePage() {
                                 <span className="whitespace-nowrap text-xs font-medium text-slate-500">
                                   {offer.slabLabel}
                                 </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedOffer(offer)}
-                                  className="whitespace-nowrap text-xs font-semibold text-[#0b4ef6] hover:underline"
-                                >
-                                  Breakdown
-                                </button>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    aria-pressed={isSelectedCompare}
+                                    onClick={() =>
+                                      toggleCompareOffer(offer.institution.id)
+                                    }
+                                    className={`whitespace-nowrap text-[11px] font-semibold ${
+                                      isSelectedCompare
+                                        ? 'text-emerald-700 underline'
+                                        : 'text-slate-500 hover:text-slate-800'
+                                    }`}
+                                  >
+                                    {isSelectedCompare ? 'Selected' : '+ Compare'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedOffer(offer)}
+                                    className="whitespace-nowrap text-xs font-semibold text-[#0b4ef6] hover:underline"
+                                  >
+                                    Breakdown
+                                  </button>
+                                </div>
                               </div>
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
                 </Card>
+
+                <SaveShareWidget
+                  tool="FD"
+                  defaultTitle={`FD ${formatInr(principal)} · ${durationMonths}m (${category})`}
+                  inputSummary={{
+                    Principal: formatInr(principal),
+                    Duration: `${durationMonths} months`,
+                    Category: category,
+                    TaxSlab: `${taxSlabPercent}%`,
+                    Inflation: `${inflationPercent}%`,
+                  }}
+                  resultSummary={offers.slice(0, 6).map((o) => ({
+                    Rank: `#${o.rank}`,
+                    Institution: o.institution.name,
+                    Rate: `${o.rate.toFixed(2)}%`,
+                    Maturity: formatInr(o.maturityAmount),
+                    DICGC: o.isDicgcCovered
+                      ? `${formatInr(o.dicgcCoveredAmount)} covered`
+                      : 'Not covered',
+                  }))}
+                />
+
+                <FdLadderSection
+                  principal={principal}
+                  institutions={institutions}
+                  category={category}
+                />
                   </>
                 )}
 
@@ -907,6 +1135,20 @@ export function FdComparePage() {
                 </div>
               )}
               <p className="border-t border-slate-200/80 pt-2.5 text-[11px] leading-relaxed text-slate-500">
+                {explainFdRanking(selectedOffer, offers)} After {taxSlabPercent}% tax &amp;{' '}
+                {inflationPercent}% inflation:{' '}
+                <strong className="text-slate-700">
+                  {calculateFdRealReturn({
+                    principal,
+                    maturityAmount: selectedOffer.maturityAmount,
+                    durationMonths,
+                    taxSlabPercent,
+                    inflationPercent,
+                  }).realReturnRatePercent.toFixed(2)}% p.a. real return
+                </strong>
+                .
+              </p>
+              <p className="border-t border-slate-200/80 pt-2.5 text-[11px] leading-relaxed text-slate-500">
                 DICGC covers up to ₹5,00,000 per depositor per bank (principal +
                 interest). Other deposits held at the same bank count toward the
                 same limit.
@@ -933,6 +1175,22 @@ export function FdComparePage() {
           </div>
         </div>
       )}
+
+      <CompareSelectionBar
+        selectedItems={selectedCompareItems}
+        onClear={() => setCompareIds([])}
+        onOpenCompare={() => setCompareModalOpen(true)}
+      />
+
+      <CompareDrawerModal
+        open={compareModalOpen}
+        title="FD Banks Side-by-Side Compare"
+        items={selectedCompareItems}
+        onRemoveItem={(id) =>
+          setCompareIds((prev) => prev.filter((item) => item !== id))
+        }
+        onClose={() => setCompareModalOpen(false)}
+      />
     </div>
   );
 }
