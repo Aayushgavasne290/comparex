@@ -143,9 +143,26 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cx-illus *,
-  .cx-card-lift {
+  .cx-card-lift,
+  .cx-page-enter {
     transition: none !important;
+    animation: none !important;
   }
+}
+
+@keyframes cxPageFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cx-page-enter {
+  animation: cxPageFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cx-card-lift {
@@ -158,4 +175,111 @@
 .cx-card-lift:hover {
   transform: translateY(-3px);
   box-shadow: 0 14px 30px rgba(15, 23, 42, 0.07);
+}
+
+/* Global accessible dark mode surfaces & contrast overrides */
+html.dark body {
+  background-color: #020617;
+  color: #f1f5f9;
+}
+
+html.dark header.bg-white\/95,
+html.dark .bg-white {
+  background-color: #0f172a;
+}
+
+html.dark .bg-\[\#f8fafc\],
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/50 {
+  background-color: #020617;
+}
+
+html.dark .bg-slate-100 {
+  background-color: #1e293b;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-100 {
+  border-color: #1e293b;
+}
+
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1e293b;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #f1f5f9;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #cbd5e1;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94a3b8;
+}
+
+html.dark input:not([type="range"]),
+html.dark select,
+html.dark textarea {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-50 {
+  background-color: rgba(6, 78, 59, 0.35);
+}
+
+html.dark .bg-blue-50\/60,
+html.dark .bg-blue-50\/70,
+html.dark .bg-blue-50 {
+  background-color: rgba(30, 58, 138, 0.35);
+}
+
+html.dark .bg-amber-50\/40,
+html.dark .bg-amber-50 {
+  background-color: rgba(120, 53, 15, 0.35);
+}
+
+html.dark .bg-rose-50 {
+  background-color: rgba(136, 19, 55, 0.35);
+}
+
+html.dark .from-emerald-50\/80,
+html.dark .from-emerald-50\/60,
+html.dark .from-blue-50\/60 {
+  --tw-gradient-from: rgba(15, 23, 42, 0.95) var(--tw-gradient-from-position);
+  --tw-gradient-via: rgba(15, 23, 42, 0.95) var(--tw-gradient-via-position);
+  --tw-gradient-to: #0f172a var(--tw-gradient-to-position);
+}
+
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #6ee7b7;
+}
+
+html.dark .text-amber-900,
+html.dark .text-amber-800 {
+  color: #fcd34d;
+}
+
+html.dark .text-rose-700 {
+  color: #fda4af;
+}
+
+html.dark .hover\:bg-slate-50\/80:hover,
+html.dark .hover\:bg-slate-50\/70:hover,
+html.dark .hover\:bg-slate-50:hover {
+  background-color: rgba(30, 41, 59, 0.65);
 }
