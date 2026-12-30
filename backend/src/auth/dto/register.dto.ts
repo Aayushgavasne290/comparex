@@ -1,7 +1,8 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsEmail,
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -9,8 +10,16 @@ import {
   MaxLength,
   MinLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  DISPLAY_NAME_MIN_LENGTH,
+  PERSONA_IDS,
+  PersonaId,
+} from '../../users/identity.types';
 import { OtpChannel } from '../otp-code.entity';
+import { AvatarConfigDto } from './profile.dto';
 import {
   normalizeEmailValue,
   normalizePhoneValue,
@@ -60,4 +69,20 @@ export class CompleteRegistrationDto extends RegisterDto {
   @IsString({ message: 'Firebase phone verification token is required' })
   @IsNotEmpty({ message: 'Please verify your mobile number OTP first' })
   firebaseIdToken?: string;
+
+  @IsOptional()
+  @Transform(trimValue)
+  @IsString({ message: 'Display name must be text' })
+  @MinLength(DISPLAY_NAME_MIN_LENGTH)
+  @MaxLength(DISPLAY_NAME_MAX_LENGTH)
+  displayName?: string;
+
+  @IsOptional()
+  @IsIn(PERSONA_IDS)
+  persona?: PersonaId;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AvatarConfigDto)
+  avatarConfig?: AvatarConfigDto;
 }
