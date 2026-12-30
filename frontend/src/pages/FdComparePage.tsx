@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { fetchFdInstitutions, trackFdComparison } from '../api/fd';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
 import { BankLogo } from '../components/fd/BankLogo';
+import { SavingsComparisonSection } from '../components/fd/SavingsComparisonSection';
+import { FdGrowthIllustration } from '../components/illustrations/HeaderIllustrations';
 import { AnimeAvatar, getUserAvatar } from '../components/ui/AnimeAvatar';
 import { Card } from '../components/ui/Card';
 import { CompareXLogo } from '../components/ui/CompareXLogo';
@@ -23,6 +25,7 @@ import {
 } from '../data/fdRates';
 
 type TopTab = 'FD' | 'LOANS' | 'CARDS';
+type DepositView = 'ALL' | 'FD_ONLY' | 'SAVINGS_ONLY';
 
 const CATEGORY_OPTIONS = [
   { value: 'REGULAR', label: 'Regular' },
@@ -35,6 +38,7 @@ export function FdComparePage() {
   const [institutions, setInstitutions] =
     useState<BankFdInstitution[]>(BANK_FD_INSTITUTIONS);
   const [activeTopTab, setActiveTopTab] = useState<TopTab>('FD');
+  const [depositView, setDepositView] = useState<DepositView>('ALL');
   const [amountInput, setAmountInput] = useState('500000');
   const [durationInput, setDurationInput] = useState('3');
   const [durationUnit, setDurationUnit] = useState<DurationUnit>('YEARS');
@@ -238,19 +242,50 @@ export function FdComparePage() {
           </Card>
         ) : (
           <>
-            {/* Page Heading */}
-            <div className="mb-7">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#0b4ef6]">
-                Fixed Deposits
-              </p>
-              <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900 sm:text-[2.15rem]">
-                Compare FD returns
-              </h1>
-              <p className="mt-1.5 text-sm text-slate-500 sm:text-base">
-                Estimate maturity values using quarterly compounding and rank{' '}
-                {BANK_FD_INSTITUTIONS.length} leading Indian banks &amp; NBFCs
-                by expected returns.
-              </p>
+            {/* Page Heading with Nano Banana Illustration */}
+            <div className="mb-7 overflow-hidden rounded-[22px] border border-slate-200/90 bg-white p-6 shadow-sm sm:p-7">
+              <div className="grid items-center gap-6 md:grid-cols-[1fr_210px]">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#0b4ef6]">
+                    Fixed Deposits &amp; Savings
+                  </p>
+                  <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900 sm:text-[2.15rem]">
+                    Compare FD &amp; savings returns
+                  </h1>
+                  <p className="mt-1.5 max-w-2xl text-sm text-slate-500 sm:text-base">
+                    Estimate quarterly FD maturity values across{' '}
+                    {BANK_FD_INSTITUTIONS.length} banks &amp; NBFCs and compare
+                    them side by side with bank savings account rates.
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    {(
+                      [
+                        { value: 'ALL', label: 'FD + Savings Rates' },
+                        { value: 'FD_ONLY', label: 'Fixed Deposits Only' },
+                        { value: 'SAVINGS_ONLY', label: 'Savings Accounts Only' },
+                      ] as const
+                    ).map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setDepositView(option.value)}
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                          depositView === option.value
+                            ? 'bg-[#0b4ef6] text-white shadow-sm'
+                            : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="group mx-auto hidden w-48 shrink-0 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/50 p-1 md:block">
+                  <FdGrowthIllustration className="h-auto w-full" />
+                </div>
+              </div>
             </div>
 
             {/* Main 2-Column Layout */}
@@ -366,7 +401,9 @@ export function FdComparePage() {
 
               {/* Right Results Column */}
               <div className="min-w-0 space-y-6">
-                {/* Best Match Highlight Card */}
+                {depositView !== 'SAVINGS_ONLY' && (
+                  <>
+                    {/* Best Match Highlight Card */}
                 {bestOffer && (
                   <div className="overflow-hidden rounded-2xl border border-emerald-300/70 bg-gradient-to-r from-emerald-50/80 via-white to-white p-5 shadow-sm sm:px-6">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -733,6 +770,17 @@ export function FdComparePage() {
                     </table>
                   </div>
                 </Card>
+                  </>
+                )}
+
+                {depositView !== 'FD_ONLY' && (
+                  <SavingsComparisonSection
+                    principal={principal}
+                    durationMonths={durationMonths}
+                    typeFilter={typeFilter}
+                    bestFdOffer={bestOffer}
+                  />
+                )}
               </div>
             </div>
           </>

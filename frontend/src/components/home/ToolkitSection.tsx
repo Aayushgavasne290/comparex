@@ -42,8 +42,8 @@ export function ToolkitSection({ highlights, loading }: ToolkitSectionProps) {
     {
       id: 'fd',
       toolKey: 'FD',
-      title: 'Fixed Deposit Comparison',
-      description: 'Rank maturity values across leading Indian banks.',
+      title: 'Fixed Deposit & Savings Comparison',
+      description: 'Rank FD maturity values and compare bank savings rates.',
       to: '/fd-compare',
       illustration: <FdGrowthIllustration className="h-full w-full" />,
       statText: bestFd ? `Up to ${bestFd}% p.a.` : 'Up to — p.a.',
