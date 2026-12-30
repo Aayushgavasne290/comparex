@@ -2,21 +2,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { fetchHomeHighlights, HomeHighlights } from '../api/home';
 import { HeroSection } from '../components/home/HeroSection';
+import { HowWeCalculateSection } from '../components/home/HowWeCalculateSection';
 import { LowerSection } from '../components/home/LowerSection';
+import { QuickCalculatorsSection } from '../components/home/QuickCalculatorsSection';
+import { RateTrendChartSection } from '../components/home/RateTrendChartSection';
 import { RbiGuidelinesSection } from '../components/home/RbiGuidelinesSection';
 import { SiteFooter } from '../components/home/SiteFooter';
 import { SupportedBanksStrip } from '../components/home/SupportedBanksStrip';
 import { ToolkitSection } from '../components/home/ToolkitSection';
 import { Navbar } from '../components/Navbar';
-import { useUserAvatar } from '../components/ui/UserAvatar';
 import { useAuth } from '../context/AuthContext';
 import { useSiteConfig } from '../context/SiteConfigContext';
+import { getUserDisplayName, resolveAvatarConfig } from '../utils/identity';
 
 export function DashboardPage() {
   const { user } = useAuth();
   const { siteConfig } = useSiteConfig();
   const location = useLocation();
-  const { avatarChoice } = useUserAvatar(user?.id);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   const [highlights, setHighlights] = useState<HomeHighlights | null>(null);
@@ -63,13 +65,14 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <Navbar />
 
-      <main className="mx-auto max-w-6xl space-y-10 px-4 py-7 sm:px-6 lg:py-9">
+      <main className="cx-page-enter mx-auto max-w-6xl space-y-10 px-4 py-7 sm:px-6 lg:py-9">
         <HeroSection
-          userName={user.name}
-          avatarChoice={avatarChoice}
+          displayName={getUserDisplayName(user)}
+          persona={user.persona}
+          avatarConfig={resolveAvatarConfig(user)}
           highlights={highlights}
           loading={loading}
         />
@@ -92,12 +95,18 @@ export function DashboardPage() {
 
         <ToolkitSection highlights={highlights} loading={loading} />
 
+        <QuickCalculatorsSection />
+
         <SupportedBanksStrip />
 
         <LowerSection
           updates={highlights?.recentUpdates ?? []}
           loading={loading}
         />
+
+        <RateTrendChartSection />
+
+        <HowWeCalculateSection />
 
         <RbiGuidelinesSection />
 
