@@ -4,6 +4,7 @@ import { fetchFdInstitutions, trackFdComparison } from '../api/fd';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
 import { BankLogo } from '../components/fd/BankLogo';
 import { SavingsComparisonSection } from '../components/fd/SavingsComparisonSection';
+import { SiteFooter } from '../components/home/SiteFooter';
 import { FdGrowthIllustration } from '../components/illustrations/HeaderIllustrations';
 import { AnimeAvatar, getUserAvatar } from '../components/ui/AnimeAvatar';
 import { Card } from '../components/ui/Card';
@@ -786,13 +787,13 @@ export function FdComparePage() {
           </>
         )}
 
-        <p className="mt-10 text-center text-xs text-slate-400">
-          Indicative retail FD rates (&lt; ₹3 Crore) compiled from public bank
-          &amp; NBFC schedules (
-          {institutions[0]?.lastUpdated ?? BANK_FD_INSTITUTIONS[0].lastUpdated}).
-          Verify final rates on the institution&apos;s official website before
-          booking.
-        </p>
+        <div className="mt-10">
+          <SiteFooter
+            disclaimer={`Indicative retail FD and savings rates compiled from public bank & NBFC schedules (${
+              institutions[0]?.lastUpdated ?? BANK_FD_INSTITUTIONS[0].lastUpdated
+            }). Verify final rates on the institution's official website before booking.`}
+          />
+        </div>
       </main>
 
       {/* Full Breakdown Modal */}
