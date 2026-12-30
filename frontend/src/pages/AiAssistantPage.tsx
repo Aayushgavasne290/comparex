@@ -20,6 +20,7 @@ interface ChatMessage {
 
 const STARTER_QUESTIONS = [
   "What are today's best rates on CompareX?",
+  'How can a Gold Loan help build a low CIBIL score?',
   'How does DICGC ₹5 lakh insurance work?',
   'Why do I need a CIBIL score for loans and cards?',
   'What are RBI Key Fact Statement (KFS) loan rules?',

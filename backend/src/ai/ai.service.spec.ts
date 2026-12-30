@@ -163,6 +163,12 @@ describe('AiService & CompareX Knowledge Base', () => {
       2,
     );
     expect(rbiCardMatches[0].id).toBe('rbi-card-rules');
+
+    const goldMatches = searchKnowledgeBase(
+      'How does a Gold Loan 75% LTV help build low CIBIL?',
+      2,
+    );
+    expect(goldMatches[0].id).toBe('gold-loans');
   });
 
   it('includes live database loan and credit card offers in fallback and Ollama prompt', async () => {
