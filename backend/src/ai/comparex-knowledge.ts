@@ -262,6 +262,26 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
     summary:
       'The Gold Loan section on /loans compares EMI, Bullet Repayment, and Overdraft Gold Loans across SBI, Bank of Baroda, Canara Bank, HDFC Bank, ICICI Bank, Axis Bank, Federal Bank, and Muthoot Finance using the RBI 75% Loan-to-Value (LTV) cap on 22K/24K gold. Because gold loans are secured by collateral, borrowers with low CIBIL scores often qualify and strengthen their CIBIL history through regular on-time monthly payments.',
   },
+  {
+    id: 'savings-accounts',
+    topic: 'Savings Account Rates, Zero-Balance & Section 80TTA/80TTB',
+    keywords: [
+      'savings',
+      'savings account',
+      'savings rate',
+      'zero balance',
+      'zero-balance',
+      'bsbda',
+      'auto-sweep',
+      '80tta',
+      '80ttb',
+      'tax',
+      'post-tax',
+      'liquid',
+    ],
+    summary:
+      'On /fd-compare, CompareX compares liquid bank savings accounts alongside Fixed Deposits. Sample base rates span 2.70%-2.75% p.a. at large public banks like SBI and Bank of Baroda, 3.00%-3.50% at HDFC, ICICI, Kotak, YES, IndusInd, and IDFC FIRST, and 4.25% p.a. at RBL Bank (higher balance slabs can reach 7.00%-7.50% p.a., with +0.25% senior bonus at select private banks). Users can filter zero-balance options (Kotak 811, IDFC FIRST BSBDA, SBI, BoB, PNB) and view post-tax estimates factoring Section 80TTA (₹10,000/yr exemption for regular taxpayers) and Section 80TTB (₹50,000/yr exemption for senior citizens).',
+  },
 ];
 
 const GREETING_PATTERNS = [
@@ -307,6 +327,15 @@ const BANKING_AND_PROJECT_TERMS = [
   'crisil',
   'icra',
   'savings',
+  'savings account',
+  'zero balance',
+  'zero-balance',
+  'bsbda',
+  'auto-sweep',
+  '80tta',
+  '80ttb',
+  'tax',
+  'post-tax',
   'interest',
   'rate',
   'rates',
