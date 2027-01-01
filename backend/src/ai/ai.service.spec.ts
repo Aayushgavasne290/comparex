@@ -154,6 +154,45 @@ describe('AiService & CompareX Knowledge Base', () => {
     expect(result.answer).toContain('5%');
   });
 
+  it('auto-selects comparex-qwen when present in Ollama and caches repeat answers', async () => {
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          models: [{ name: 'comparex-qwen:latest' }, { name: 'qwen2.5:3b' }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          message: {
+            content:
+              'CompareX compares FDs, Savings, Loans, and Cards.\n- **FD & Savings**: Quarterly compounding and 80TTA tax checks.',
+          },
+        }),
+      });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    const status = await service.getStatus();
+    expect(status.ollamaAvailable).toBe(true);
+    expect(status.model).toBe('comparex-qwen');
+
+    const first = await service.ask({
+      question: 'What does CompareX do?',
+    });
+    expect(first.source).toBe('ollama');
+    expect(first.model).toBe('comparex-qwen');
+    expect(first.cached).toBe(false);
+
+    const second = await service.ask({
+      question: '  what does comparex do? ',
+    });
+    expect(second.cached).toBe(true);
+    expect(second.answer).toBe(first.answer);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('matches specialized RBI rules for loans and credit cards', () => {
     const rbiLoanMatches = searchKnowledgeBase(
       'What are RBI KFS and foreclosure rules for home loans?',
