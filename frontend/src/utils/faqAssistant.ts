@@ -1,6 +1,12 @@
 import { BestTwoCardCombo, CardMatchItem } from '../api/cards';
 import { LoanOfferItem } from '../api/loans';
 import { formatInr } from '../data/fdRates';
+import {
+  calculateMaxEligibleGoldLoan,
+  GOLD_LOAN_OFFERS,
+  GOLD_RATE_PER_GRAM_INR,
+  RBI_MAX_GOLD_LTV_PERCENT,
+} from '../data/goldLoans';
 
 export interface FaqAssistantAnswer {
   answered: boolean;
@@ -42,6 +48,8 @@ export const LOAN_QUICK_PROMPTS = [
   'Why is this loan ranked first?',
   'How do processing fees compare?',
   'What is the lowest monthly EMI?',
+  'How does 75% gold loan LTV work?',
+  'Can gold loans help a low CIBIL score?',
 ] as const;
 
 function formatBreakEvenLabel(card: CardMatchItem): string {
@@ -390,7 +398,38 @@ export function answerLoanComparisonQuestion(
     return {
       answered: false,
       message:
-        'Please ask about why a loan is ranked first, EMIs, or processing fees — or review the FAQs below.',
+        'Please ask about why a loan is ranked first, EMIs, processing fees, CIBIL fit, or 75% Gold Loan LTV — or review the FAQs below.',
+    };
+  }
+
+  if (
+    /\b(gold|ltv|22k|24k|gram|grams|jewelry|jewellery|collateral|bullet|overdraft)\b/.test(
+      q,
+    )
+  ) {
+    const lowestGold = [...GOLD_LOAN_OFFERS].sort(
+      (a, b) => a.interestRate - b.interestRate,
+    )[0];
+    const sample50g = calculateMaxEligibleGoldLoan(50, '22K');
+    return {
+      answered: true,
+      message: `Under RBI's ${RBI_MAX_GOLD_LTV_PERCENT}% Loan-to-Value (LTV) cap, gold loan eligibility is calculated at 75% of pledged gold value (currently ${formatInr(GOLD_RATE_PER_GRAM_INR['22K'])}/g for 22K and ${formatInr(GOLD_RATE_PER_GRAM_INR['24K'])}/g for 24K — so 50g of 22K gold worth ${formatInr(sample50g.marketValue)} qualifies for up to ${formatInr(sample50g.maxLoan)}). CompareX lists EMI, Bullet, and Overdraft schemes starting from ${lowestGold.interestRate.toFixed(2)}% p.a. (${lowestGold.bankName}), and timely EMIs also help strengthen a ${context.cibilScore} CIBIL score.`,
+    };
+  }
+
+  if (/\b(cibil|score|low|eligibility|eligible|qualify|minimum|improve|build)\b/.test(q)) {
+    const eligibleOffers = context.offers.filter((offer) => offer.cibilEligible);
+    const minScore =
+      context.offers.length > 0
+        ? Math.min(...context.offers.map((offer) => offer.minCibilScore))
+        : null;
+    const offerSummary =
+      context.offers.length > 0
+        ? `At your saved CIBIL score of ${context.cibilScore}, ${eligibleOffers.length} of ${context.offers.length} ${context.loanLabel} lenders match your eligibility threshold (minimum score starts at ${minScore}+). `
+        : `Your saved CIBIL score is ${context.cibilScore}. `;
+    return {
+      answered: true,
+      message: `${offerSummary}If your score is below 720, secured Gold Loans (up to ${RBI_MAX_GOLD_LTV_PERCENT}% RBI LTV) rely primarily on pledged gold collateral, making them easier to qualify for—paying monthly EMIs on time helps build positive CIBIL history.`,
     };
   }
 

@@ -231,6 +231,11 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
       answer:
         'A longer tenure lowers your monthly EMI, making cash flow easier, but increases total interest paid over the life of the loan.',
     },
+    {
+      question: 'How does the 75% Gold Loan LTV limit work and can it help CIBIL?',
+      answer:
+        'RBI caps standard gold loans at 75% of pledged gold market value. Because gold serves as collateral, approvals are easier for low-CIBIL borrowers, and paying monthly Gold Loan EMIs regularly helps build stronger credit history.',
+    },
   ];
 
   return (
