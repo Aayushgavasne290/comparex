@@ -10,9 +10,16 @@ export const THIRTY_DAYS_JWT_EXPIRY = '30d';
  * Base cookie options shared when setting, validating, or clearing the auth cookie.
  */
 export function getBaseCookieOptions(isProduction: boolean): CookieOptions {
+  const sameSiteOverride = process.env.COOKIE_SAME_SITE?.trim().toLowerCase();
+  const sameSite: CookieOptions['sameSite'] = isProduction
+    ? sameSiteOverride === 'lax'
+      ? 'lax'
+      : 'none'
+    : 'lax';
+
   return {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite,
     secure: isProduction,
     path: '/',
   };

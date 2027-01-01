@@ -1,15 +1,11 @@
 import { ForbiddenException, Injectable, NestMiddleware } from '@nestjs/common';
 import { NextFunction, Request, Response } from 'express';
+import { isAllowedFrontendOrigin } from '../auth/allowed-origins';
 
-const ALLOWED_LOCAL_ORIGINS = /^http:\/\/(localhost|127\.0\.0\.1):517\d$/;
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 function isAllowedOrigin(origin: string): boolean {
-  const configuredOrigin = process.env.FRONTEND_ORIGIN?.trim();
-  if (configuredOrigin && origin === configuredOrigin) {
-    return true;
-  }
-  return ALLOWED_LOCAL_ORIGINS.test(origin);
+  return isAllowedFrontendOrigin(origin);
 }
 
 /**

@@ -34,18 +34,40 @@ import { UsersModule } from './users/users.module';
       isGlobal: true,
     }),
 
-    // Connect to PostgreSQL using TypeORM and .env configuration.
+    // Connect to PostgreSQL (local or Supabase) using TypeORM and .env configuration.
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        type: 'postgres',
-        host: configService.get<string>('DB_HOST', 'localhost'),
-        port: Number(configService.get<string>('DB_PORT', '5432')),
-        username: configService.get<string>('DB_USER', 'postgres'),
-        password: configService.get<string>('DB_PASS', 'postgres'),
-        database: configService.get<string>('DB_NAME', 'comparex'),
-        entities: [
+      useFactory: (configService: ConfigService) => {
+        const databaseUrl = configService.get<string>('DATABASE_URL')?.trim();
+        const dbSslRaw = configService
+          .get<string>('DB_SSL')
+          ?.trim()
+          .toLowerCase();
+        const useSsl =
+          dbSslRaw === 'true'
+            ? true
+            : dbSslRaw === 'false'
+              ? false
+              : Boolean(
+                  databaseUrl &&
+                    (databaseUrl.includes('supabase.co') ||
+                      databaseUrl.includes('supabase.com') ||
+                      databaseUrl.includes('sslmode=require')),
+                );
+
+        const syncOverride = configService
+          .get<string>('DB_SYNCHRONIZE')
+          ?.trim()
+          .toLowerCase();
+        const synchronize =
+          syncOverride === 'true'
+            ? true
+            : syncOverride === 'false'
+              ? false
+              : configService.get<string>('NODE_ENV') !== 'production';
+
+        const entities = [
           User,
           OtpCode,
           Bank,
@@ -59,9 +81,32 @@ import { UsersModule } from './users/users.module';
           ComparisonActivity,
           SiteSetting,
           SavedComparison,
-        ],
-        synchronize: configService.get<string>('NODE_ENV') !== 'production',
-      }),
+        ];
+
+        const sslConfig = useSsl ? { rejectUnauthorized: false } : undefined;
+
+        if (databaseUrl) {
+          return {
+            type: 'postgres',
+            url: databaseUrl,
+            ssl: sslConfig,
+            entities,
+            synchronize,
+          };
+        }
+
+        return {
+          type: 'postgres',
+          host: configService.get<string>('DB_HOST', 'localhost'),
+          port: Number(configService.get<string>('DB_PORT', '5432')),
+          username: configService.get<string>('DB_USER', 'postgres'),
+          password: configService.get<string>('DB_PASS', 'postgres'),
+          database: configService.get<string>('DB_NAME', 'comparex'),
+          ssl: sslConfig,
+          entities,
+          synchronize,
+        };
+      },
     }),
 
     ActivityModule,
