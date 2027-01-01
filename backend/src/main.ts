@@ -1,14 +1,19 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import * as cookieParser from 'cookie-parser';
 import * as express from 'express';
 import helmet from 'helmet';
 import * as fs from 'fs';
 import * as path from 'path';
 import { AppModule } from './app.module';
+import { isAllowedFrontendOrigin } from './auth/allowed-origins';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Trust Render / reverse-proxy headers for client IPs and secure cookies.
+  app.set('trust proxy', 1);
 
   app.use(
     helmet({
@@ -31,9 +36,20 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
-  // Allow requests with credentials (cookies) from local Vite dev ports.
+  // Lightweight health endpoint for Render health checks.
+  app.getHttpAdapter().getInstance().get('/health', (_req: express.Request, res: express.Response) => {
+    res.status(200).json({ status: 'ok' });
+  });
+
+  // Allow requests with credentials (cookies) from configured frontend origins (plus local Vite in dev).
   app.enableCors({
-    origin: /^http:\/\/(localhost|127\.0\.0\.1):517\d$/,
+    origin: (origin, callback) => {
+      if (!origin || isAllowedFrontendOrigin(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error('Origin not allowed by CORS'), false);
+    },
     credentials: true,
   });
 
@@ -46,8 +62,8 @@ async function bootstrap(): Promise<void> {
   );
 
   const port = Number(process.env.PORT ?? 3000);
-  await app.listen(port);
-  console.log(`CompareX backend running on http://localhost:${port}`);
+  await app.listen(port, '0.0.0.0');
+  console.log(`CompareX backend running on port ${port}`);
 }
 
 bootstrap();
