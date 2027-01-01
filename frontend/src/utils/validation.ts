@@ -122,6 +122,9 @@ export function extractApiErrorMessage(
 ): string {
   if (axios.isAxiosError<ApiErrorData>(err)) {
     if (!err.response) {
+      if (err.code === 'ECONNABORTED') {
+        return 'Request timed out. The server may be waking up or email delivery is taking too long.';
+      }
       return 'Unable to reach the server. Please check if the backend is running.';
     }
     const message = err.response.data?.message;
