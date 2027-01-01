@@ -52,7 +52,7 @@ export function GoldLoanCibilModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-2xl"
+        className="w-full max-w-2xl overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 bg-[#0f172a] px-6 py-5 text-white">
@@ -83,16 +83,16 @@ export function GoldLoanCibilModal({
             <div className="mx-auto w-44">
               <CibilGaugeIllustration score={simulatedScore} className="h-auto w-full" />
             </div>
-            <p className="mt-1 text-xs font-semibold text-slate-500">
+            <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
               Illustrative trajectory:{' '}
-              <span className="font-bold text-emerald-700">
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">
                 {cibilScore} → ~{simulatedScore}
               </span>
             </p>
           </div>
 
           <div className="space-y-4">
-            <p className="text-sm leading-relaxed text-slate-600">
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               Many borrowers with low or new CIBIL scores struggle to get
               unsecured loans. Because a Gold Loan is backed by gold jewelry
               (up to 75% RBI LTV), banks approve it more easily—and paying
@@ -100,7 +100,7 @@ export function GoldLoanCibilModal({
             </p>
 
             <div>
-              <p className="text-xs font-semibold text-slate-700">
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                 Simulate regular on-time Gold Loan EMIs:
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -112,14 +112,14 @@ export function GoldLoanCibilModal({
                     className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                       selectedMonths === option.months
                         ? 'bg-[#155eef] text-white'
-                        : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                        : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                     }`}
                   >
                     {option.months} Months
                   </button>
                 ))}
               </div>
-              <p className="mt-2 rounded-xl bg-blue-50/60 px-3 py-2 text-xs text-slate-700">
+              <p className="mt-2 rounded-xl bg-blue-50/60 px-3 py-2 text-xs text-slate-700 dark:bg-blue-950/40 dark:text-slate-200">
                 {activeStep.note}
               </p>
             </div>
@@ -135,7 +135,7 @@ export function GoldLoanCibilModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 Close
               </button>

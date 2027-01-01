@@ -30,9 +30,10 @@ const TENURE_OPTIONS = [6, 12, 24, 36] as const;
 const GOLD_WEIGHT_PRESETS = ['10', '25', '50', '100'] as const;
 
 const SCHEME_BADGE_CLASS: Record<GoldLoanSchemeType, string> = {
-  EMI: 'bg-blue-50 text-[#155eef]',
-  BULLET: 'bg-amber-50 text-amber-800',
-  OVERDRAFT: 'bg-emerald-50 text-emerald-700',
+  EMI: 'bg-blue-50 text-[#155eef] dark:bg-blue-950/50 dark:text-blue-300',
+  BULLET: 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
+  OVERDRAFT:
+    'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
 };
 
 export function GoldLoanSection({
@@ -81,18 +82,18 @@ export function GoldLoanSection({
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#155eef]">
                 Gold Loan &amp; Credit Builder
               </p>
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
                 22K: {formatInr(GOLD_RATE_PER_GRAM_INR['22K'])}/g · 24K:{' '}
                 {formatInr(GOLD_RATE_PER_GRAM_INR['24K'])}/g
               </span>
             </div>
             <h2
               id="gold-loan-heading"
-              className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900"
+              className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white"
             >
               Gold Loan rates by bank &amp; repayment type
             </h2>
-            <p className="mt-1 max-w-2xl text-sm text-slate-500">
+            <p className="mt-1 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
               Compare EMI, Bullet Repayment, and Overdraft gold loans (up to{' '}
               {RBI_MAX_GOLD_LTV_PERCENT}% RBI LTV cap). Secured approval also
               helps customers build a strong CIBIL track record.
@@ -102,7 +103,7 @@ export function GoldLoanSection({
           <button
             type="button"
             onClick={onOpenCibilModal}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
           >
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             {cibilScore < 720
@@ -112,12 +113,12 @@ export function GoldLoanSection({
         </div>
 
         {/* Gold Value / LTV + Loan Controls */}
-        <div className="mt-6 grid gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 lg:grid-cols-4">
+        <div className="mt-6 grid gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 lg:grid-cols-4 dark:border-slate-700 dark:bg-slate-800/60">
           <div>
             <div className="flex items-center justify-between">
               <label
                 htmlFor="gold-grams"
-                className="text-xs font-semibold text-slate-700"
+                className="text-xs font-semibold text-slate-700 dark:text-slate-300"
               >
                 Gold Weight (grams)
               </label>
@@ -130,7 +131,7 @@ export function GoldLoanSection({
                     className={`rounded px-2 py-0.5 text-[10px] font-bold transition ${
                       purity === karat
                         ? 'bg-[#155eef] text-white'
-                        : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                        : 'bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'
                     }`}
                   >
                     {karat}
@@ -146,15 +147,15 @@ export function GoldLoanSection({
               onChange={(e) =>
                 setGoldGramsInput(e.target.value.replace(/[^\d.]/g, '').slice(0, 6))
               }
-              className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold tabular-nums text-slate-900 focus:border-[#155eef] focus:outline-none"
+              className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold tabular-nums text-slate-900 focus:border-[#155eef] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             />
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500 dark:text-slate-400">
               <span>Max 75% LTV: {formatInr(goldEstimate.maxLoan)}</span>
               {goldEstimate.maxLoan >= 5000 && (
                 <button
                   type="button"
                   onClick={() => setLoanAmountInput(String(goldEstimate.maxLoan))}
-                  className="font-semibold text-[#155eef] hover:underline"
+                  className="font-semibold text-[#155eef] hover:underline dark:text-blue-400"
                 >
                   Apply
                 </button>
@@ -169,7 +170,7 @@ export function GoldLoanSection({
                   className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
                     goldGramsInput === preset
                       ? 'bg-[#155eef] text-white'
-                      : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'
+                      : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700 dark:hover:bg-slate-700'
                   }`}
                 >
                   {preset}g
@@ -181,7 +182,7 @@ export function GoldLoanSection({
           <div>
             <label
               htmlFor="gold-loan-amount"
-              className="block text-xs font-semibold text-slate-700"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
               Gold Loan Amount
             </label>
@@ -197,16 +198,16 @@ export function GoldLoanSection({
                 onChange={(e) =>
                   setLoanAmountInput(e.target.value.replace(/\D/g, '').slice(0, 8))
                 }
-                className="block w-full rounded-xl border border-slate-200 bg-white py-2 pl-7 pr-3 text-sm font-semibold tabular-nums text-slate-900 focus:border-[#155eef] focus:outline-none"
+                className="block w-full rounded-xl border border-slate-200 bg-white py-2 pl-7 pr-3 text-sm font-semibold tabular-nums text-slate-900 focus:border-[#155eef] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               />
             </div>
-            <p className="mt-1.5 text-[11px] text-slate-500">
+            <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
               Gold value ({purity}): {formatInr(goldEstimate.marketValue)}
             </p>
           </div>
 
           <div>
-            <p className="text-xs font-semibold text-slate-700">Tenure</p>
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Tenure</p>
             <div className="mt-1.5 grid grid-cols-4 gap-1.5">
               {TENURE_OPTIONS.map((months) => (
                 <button
@@ -216,20 +217,20 @@ export function GoldLoanSection({
                   className={`rounded-xl py-2 text-xs font-semibold transition ${
                     tenureMonths === months
                       ? 'bg-[#155eef] text-white'
-                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700'
                   }`}
                 >
                   {months}m
                 </button>
               ))}
             </div>
-            <p className="mt-1.5 text-[11px] text-slate-500">
+            <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
               Short tenures build quick credit record
             </p>
           </div>
 
           <div>
-            <p className="text-xs font-semibold text-slate-700">
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Repayment Type
             </p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -240,8 +241,8 @@ export function GoldLoanSection({
                   onClick={() => setSchemeFilter(option.value)}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
                     schemeFilter === option.value
-                      ? 'bg-[#0f172a] text-white'
-                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                      ? 'bg-[#0f172a] text-white dark:bg-[#155eef]'
+                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700'
                   }`}
                 >
                   {option.label}
@@ -252,9 +253,9 @@ export function GoldLoanSection({
         </div>
 
         {/* Comparison Table */}
-        <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-200/80">
-          <table className="min-w-full divide-y divide-slate-200 text-left">
-            <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
+          <table className="min-w-full divide-y divide-slate-200 text-left dark:divide-slate-800">
+            <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-800/80 dark:text-slate-400">
               <tr>
                 <th className="py-3 pl-4 pr-3">Lender &amp; Scheme</th>
                 <th className="px-3 py-3">Type</th>
@@ -265,14 +266,16 @@ export function GoldLoanSection({
                 <th className="py-3 pl-3 pr-4 text-right">Official</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
               {offers.map((offer) => (
-                <tr key={offer.id} className="transition hover:bg-slate-50/80">
+                <tr key={offer.id} className="transition hover:bg-slate-50/80 dark:hover:bg-slate-800/50">
                   <td className="py-3 pl-4 pr-3">
                     <div className="flex items-center gap-2.5">
                       <span
                         className={`w-5 shrink-0 text-xs font-bold ${
-                          offer.rank === 1 ? 'text-emerald-700' : 'text-slate-400'
+                          offer.rank === 1
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-slate-400 dark:text-slate-500'
                         }`}
                       >
                         #{offer.rank}
@@ -283,10 +286,10 @@ export function GoldLoanSection({
                         size="sm"
                       />
                       <div className="min-w-[140px]">
-                        <p className="font-semibold text-slate-900">
+                        <p className="font-semibold text-slate-900 dark:text-white">
                           {offer.bankName}
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           {offer.schemeLabel}
                         </p>
                       </div>
@@ -303,25 +306,25 @@ export function GoldLoanSection({
                     </span>
                   </td>
 
-                  <td className="whitespace-nowrap px-3 py-3 font-bold tabular-nums text-emerald-700">
+                  <td className="whitespace-nowrap px-3 py-3 font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                     {offer.interestRate.toFixed(2)}%
                   </td>
 
-                  <td className="whitespace-nowrap px-3 py-3 font-semibold tabular-nums text-slate-900">
+                  <td className="whitespace-nowrap px-3 py-3 font-semibold tabular-nums text-slate-900 dark:text-white">
                     {formatInr(offer.monthlyOutflow)}
-                    <span className="text-xs font-normal text-slate-400">
+                    <span className="text-xs font-normal text-slate-400 dark:text-slate-400">
                       {offer.schemeType === 'BULLET' ? '/mo avg' : '/mo'}
                     </span>
                   </td>
 
-                  <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums text-slate-700">
-                    <span className="font-semibold text-slate-900">
+                  <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums text-slate-700 dark:text-slate-300">
+                    <span className="font-semibold text-slate-900 dark:text-white">
                       {formatInr(offer.totalInterest)}
                     </span>{' '}
                     + {formatInr(offer.processingFee)} fee
                   </td>
 
-                  <td className="px-3 py-3 text-xs text-slate-600">
+                  <td className="px-3 py-3 text-xs text-slate-600 dark:text-slate-300">
                     {offer.cibilNote}
                   </td>
 
@@ -330,7 +333,7 @@ export function GoldLoanSection({
                       href={offer.officialUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-semibold text-[#155eef] hover:underline"
+                      className="font-semibold text-[#155eef] hover:underline dark:text-blue-400"
                     >
                       Details ↗
                     </a>

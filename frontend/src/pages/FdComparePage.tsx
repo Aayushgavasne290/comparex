@@ -224,15 +224,15 @@ export function FdComparePage() {
   const topTabClass = (tab: TopTab) =>
     `px-4 py-4 text-sm font-medium transition border-b-2 whitespace-nowrap ${
       activeTopTab === tab
-        ? 'border-emerald-600 bg-emerald-50/70 font-semibold text-emerald-700'
-        : 'border-transparent text-slate-600 hover:text-slate-900'
+        ? 'border-emerald-600 bg-emerald-50/70 font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+        : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
     }`;
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <AnnouncementBanner />
       {/* Top Public Comparison Navbar */}
-      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
         <div className="mx-auto flex max-w-[1340px] items-center justify-between gap-4 px-4 sm:px-6">
           <Link
             to={user ? '/dashboard' : '/login'}
@@ -289,7 +289,7 @@ export function FdComparePage() {
 
         <nav
           aria-label="Mobile comparison categories"
-          className="flex items-center gap-1 overflow-x-auto border-t border-slate-100 px-4 md:hidden"
+          className="flex items-center gap-1 overflow-x-auto border-t border-slate-100 px-4 md:hidden dark:border-slate-800"
         >
           <button
             type="button"

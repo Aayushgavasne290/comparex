@@ -36,11 +36,11 @@ export function RbiGuidelinesSection() {
           </p>
           <h2
             id="rbi-guidelines-heading"
-            className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-[1.75rem]"
+            className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-[1.75rem] dark:text-white"
           >
             Know your banking rights before you choose
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Essential Reserve Bank of India consumer protections across
             deposits, loans, credit cards, and credit reports.
           </p>
@@ -52,7 +52,7 @@ export function RbiGuidelinesSection() {
               href={RBI_HANDBOOK_PDF_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-[#155eef] transition hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-[#155eef] transition hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] dark:border-blue-500/30 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-900/50"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -74,7 +74,7 @@ export function RbiGuidelinesSection() {
             <a
               href={RBI_HANDBOOK_PDF_URL}
               download="CompareX-RBI-Consumer-Guidelines.pdf"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -110,7 +110,7 @@ export function RbiGuidelinesSection() {
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155eef] ${
                     active
                       ? 'bg-[#155eef] text-white shadow-sm'
-                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                   }`}
                 >
                   {option.label}
@@ -125,30 +125,30 @@ export function RbiGuidelinesSection() {
         {visibleRules.map((rule) => (
           <article
             key={rule.id}
-            className="cx-card-lift flex h-full flex-col justify-between rounded-[20px] border border-slate-200/90 bg-white p-6 shadow-sm hover:border-blue-200/80"
+            className="cx-card-lift flex h-full flex-col justify-between rounded-[20px] border border-slate-200/90 bg-white p-6 shadow-sm hover:border-blue-200/80 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-500/40"
           >
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-400">
+                <span className="text-xs font-semibold text-slate-400 dark:text-slate-400">
                   {rule.category}
                 </span>
-                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#155eef]">
+                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#155eef] dark:bg-blue-950/50 dark:text-blue-300">
                   {rule.badge}
                 </span>
               </div>
 
-              <h3 className="mt-3 text-lg font-bold tracking-tight text-slate-900">
+              <h3 className="mt-3 text-lg font-bold tracking-tight text-slate-900 dark:text-white">
                 {rule.title}
               </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                 {rule.summary}
               </p>
 
-              <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4">
+              <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
                 {rule.highlights.map((point) => (
                   <li
                     key={point}
-                    className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-600 sm:text-[13px]"
+                    className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-600 sm:text-[13px] dark:text-slate-300"
                   >
                     <span
                       aria-hidden="true"
@@ -160,20 +160,20 @@ export function RbiGuidelinesSection() {
               </ul>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5 text-xs">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5 text-xs dark:border-slate-800">
               <div className="flex items-center gap-3">
                 <a
                   href={rule.pdfUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50/70 px-2.5 py-1 font-semibold text-[#155eef] transition hover:bg-blue-100"
+                  className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50/70 px-2.5 py-1 font-semibold text-[#155eef] transition hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-900/50"
                 >
                   Open PDF
                 </a>
                 <a
                   href={rule.pdfUrl}
                   download
-                  className="font-medium text-slate-500 transition hover:text-slate-800 hover:underline"
+                  className="font-medium text-slate-500 transition hover:text-slate-800 hover:underline dark:text-slate-400 dark:hover:text-slate-200"
                 >
                   Download
                 </a>
@@ -182,7 +182,7 @@ export function RbiGuidelinesSection() {
                 href={rule.officialUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-[#155eef] hover:underline"
+                className="font-semibold text-[#155eef] hover:underline dark:text-blue-400"
               >
                 {rule.officialLabel} ↗
               </a>
