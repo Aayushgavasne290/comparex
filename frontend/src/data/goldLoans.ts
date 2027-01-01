@@ -185,6 +185,13 @@ export const GOLD_LOAN_OFFERS: readonly GoldLoanOfferInput[] = [
   },
 ] as const;
 
+export interface GoldSchemeSummary {
+  schemeType: GoldLoanSchemeType;
+  label: string;
+  bestOffer: CalculatedGoldLoanOffer;
+  extraCostVsCheapest: number;
+}
+
 export function calculateMaxEligibleGoldLoan(
   grams: number,
   purity: GoldPurity,
@@ -195,6 +202,18 @@ export function calculateMaxEligibleGoldLoan(
   const marketValue = Math.round(grams * GOLD_RATE_PER_GRAM_INR[purity]);
   const maxLoan = Math.round((marketValue * RBI_MAX_GOLD_LTV_PERCENT) / 100);
   return { marketValue, maxLoan };
+}
+
+export function calculateRequiredGoldGrams(
+  targetLoan: number,
+  purity: GoldPurity,
+): number {
+  if (!Number.isFinite(targetLoan) || targetLoan <= 0) {
+    return 0;
+  }
+  const maxLoanPerGram =
+    (GOLD_RATE_PER_GRAM_INR[purity] * RBI_MAX_GOLD_LTV_PERCENT) / 100;
+  return Math.ceil((targetLoan / maxLoanPerGram) * 10) / 10;
 }
 
 export function calculateGoldLoanOffers(params: {
@@ -224,10 +243,14 @@ export function calculateGoldLoanOffers(params: {
     let totalInterest = 0;
 
     if (item.schemeType === 'EMI') {
-      const factor = Math.pow(1 + monthlyRate, tenureMonths);
-      monthlyOutflow = Math.round(
-        (principal * monthlyRate * factor) / (factor - 1),
-      );
+      if (monthlyRate === 0) {
+        monthlyOutflow = Math.round(principal / tenureMonths);
+      } else {
+        const factor = Math.pow(1 + monthlyRate, tenureMonths);
+        monthlyOutflow = Math.round(
+          (principal * monthlyRate * factor) / (factor - 1),
+        );
+      }
       totalInterest = Math.max(0, monthlyOutflow * tenureMonths - principal);
     } else if (item.schemeType === 'OVERDRAFT') {
       // Interest-only monthly servicing assuming 100% limit utilization
@@ -261,4 +284,42 @@ export function calculateGoldLoanOffers(params: {
     ...item,
     rank: idx + 1,
   }));
+}
+
+const SCHEME_DISPLAY_LABELS: Record<GoldLoanSchemeType, string> = {
+  EMI: 'Monthly EMI',
+  BULLET: 'Bullet Maturity',
+  OVERDRAFT: 'Overdraft Flexi',
+};
+
+export function summarizeGoldSchemesByType(
+  principal: number,
+  tenureMonths: number,
+): GoldSchemeSummary[] {
+  const allOffers = calculateGoldLoanOffers({
+    principal,
+    tenureMonths,
+    schemeFilter: 'ALL',
+  });
+  if (allOffers.length === 0) {
+    return [];
+  }
+
+  const lowestCost = allOffers[0].totalCost;
+  const order: readonly GoldLoanSchemeType[] = ['EMI', 'BULLET', 'OVERDRAFT'];
+
+  return order
+    .map((schemeType) => {
+      const bestOffer = allOffers.find(
+        (offer) => offer.schemeType === schemeType,
+      );
+      if (!bestOffer) return null;
+      return {
+        schemeType,
+        label: SCHEME_DISPLAY_LABELS[schemeType],
+        bestOffer,
+        extraCostVsCheapest: Math.max(0, bestOffer.totalCost - lowestCost),
+      };
+    })
+    .filter((item): item is GoldSchemeSummary => Boolean(item));
 }
