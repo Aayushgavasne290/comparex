@@ -1011,6 +1011,8 @@ export function FdComparePage() {
                     durationMonths={durationMonths}
                     typeFilter={typeFilter}
                     bestFdOffer={bestOffer}
+                    category={category}
+                    taxSlabPercent={taxSlabPercent}
                   />
                 )}
               </div>
