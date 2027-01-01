@@ -3,6 +3,7 @@ export interface KnowledgeEntry {
   topic: string;
   keywords: string[];
   summary: string;
+  bullets: string[];
 }
 
 export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
@@ -14,27 +15,31 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'website',
       'platform',
       'what is',
+      'what does',
       'how it works',
       'features',
       'tools',
       'about',
       'help',
-      'banks',
-      'sbi',
-      'hdfc',
-      'icici',
-      'axis',
-      'kotak',
-      'bajaj',
-      'baroda',
+      'modules',
       'dashboard',
+      'save',
+      'share',
+      'dark mode',
+      'theme',
     ],
     summary:
-      'CompareX is an Indian banking product comparison platform covering Fixed Deposits (/fd-compare), Loans & EMI (/loans), and Credit Cards (/cards) across leading institutions like SBI, HDFC Bank, ICICI Bank, Axis Bank, Kotak Mahindra, Bank of Baroda, and Bajaj Finance. After signing in, the Home dashboard (/dashboard) shows live best rates, recent updates, RBI consumer rule cards with downloadable PDFs, and quick links to all three tools.',
+      'CompareX is an Indian banking product comparison platform across Fixed Deposits & Savings (/fd-compare), Loans, EMIs & Gold Loans (/loans), and Credit Cards (/cards), with Home live highlights & RBI guides (/dashboard) and CompareX AI (/ai).',
+    bullets: [
+      'Home Dashboard (/dashboard): Live highest FD, lowest Home Loan & best cashback highlights, quick FD/EMI/Gold LTV calculators, RBI consumer rule PDFs, and recent updates.',
+      'FD & Savings (/fd-compare): Compare bank & NBFC Fixed Deposits (Regular/Senior, FD Ladders, post-tax & inflation real return, DICGC ₹5L split) alongside 15 bank savings accounts.',
+      'Loans, EMI & Gold LTV (/loans): Compare Home, Vehicle & Personal loans by Total Borrowing Cost, simulate prepayments, and check 22K/24K Gold Loans (75% RBI LTV).',
+      'Credit Cards (/cards) & Sharing: Ranks cards by Net Annual Benefit plus Two-Card Combo Optimizer, Saved/Shared links (/shared/:token), and Dark Mode.',
+    ],
   },
   {
     id: 'fd-compounding',
-    topic: 'Fixed Deposits & Compounding',
+    topic: 'Fixed Deposits, Compounding & Real Returns',
     keywords: [
       'fd',
       'fixed deposit',
@@ -43,17 +48,50 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'maturity',
       'senior citizen',
       'nbfc',
-      'bank',
-      'deposit',
+      'ladder',
+      'rungs',
+      'real return',
+      'inflation',
+      'shriram',
+      'bajaj',
       'fd-compare',
-      'interest',
-      'principal',
-      'tenure',
       'crisil',
       'icra',
     ],
     summary:
-      'The Fixed Deposit tool (/fd-compare) compares leading Indian banks and NBFCs using quarterly compounding: Maturity = Principal * (1 + r / (100 * 4))^(4 * years). You can toggle Regular vs Senior Citizen rates and filter by Public Bank, Private Bank, or NBFC.',
+      'CompareX (/fd-compare) ranks banks & NBFC FDs using quarterly compounding: Maturity = P * (1 + r/(100*4))^(4*years), with Regular/Senior toggles, 3-5 rung FD Ladders, post-tax deductions, and inflation-adjusted real returns.',
+    bullets: [
+      'Benchmarks include NBFCs like Shriram Finance (ICRA AA+, up to 8.25% regular / 8.75% senior) and Bajaj Finance (CRISIL AAA, up to 7.75% regular / 8.15% senior), plus DICGC-insured Public & Private banks (e.g. IDFC FIRST up to 7.50%, Bandhan up to 7.45%).',
+      'FD Ladder Planner splits principal equally across 3, 4, or 5 staggered maturities for yearly liquidity + blended yield.',
+      'Tax & Inflation toggle compares nominal maturity against post-tax maturity and inflation-adjusted purchasing power.',
+    ],
+  },
+  {
+    id: 'savings-accounts',
+    topic: 'Savings Bank Rates, Zero-Balance & Section 80TTA/80TTB',
+    keywords: [
+      'savings',
+      'savings account',
+      'savings rate',
+      'savings bank',
+      'zero balance',
+      'zero-balance',
+      'bsbda',
+      'auto-sweep',
+      '80tta',
+      '80ttb',
+      'tax',
+      'post-tax',
+      'liquid',
+      'kotak 811',
+    ],
+    summary:
+      'On /fd-compare, CompareX compares 15 Indian savings banks (2.70%-4.25% base; higher balance tiers up to 7.50% p.a.) with a Zero-Balance filter and Section 80TTA (₹10,000) / 80TTB (₹50,000) post-tax comparison.',
+    bullets: [
+      'Sample base savings rates: SBI 2.70%, Bank of Baroda & Union Bank 2.75%, HDFC/ICICI/Axis/Kotak/Federal/Bandhan 3.00%, YES Bank 3.25%, IDFC FIRST & IndusInd 3.50%, RBL Bank 4.25% (higher slabs up to 7.00%-7.50% p.a., plus +0.25% senior spread at select private banks).',
+      'Zero-Balance Only filter highlights Kotak 811, IDFC FIRST BSBDA, SBI, BoB, and PNB accounts with no minimum AMB requirement.',
+      'Section 80TTA exempts up to ₹10,000/yr of savings interest for regular taxpayers; Section 80TTB exempts up to ₹50,000/yr across savings + FD interest for senior citizens.',
+    ],
   },
   {
     id: 'dicgc',
@@ -70,11 +108,15 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'limit',
     ],
     summary:
-      'DICGC insures bank deposits up to ₹5,00,000 per depositor per bank (principal plus interest). On /fd-compare, if an FD maturity exceeds ₹5,00,000, CompareX shows a DICGC safety check and suggests splitting the deposit across multiple banks to stay within insured limits (note: NBFC deposits like Bajaj Finance or Shriram Finance are rated by CRISIL/ICRA, not DICGC-insured).',
+      'DICGC insures commercial bank FDs & savings up to ₹5,00,000 per depositor per bank (principal + interest); CompareX auto-suggests multi-bank splits when FD maturity crosses ₹5L.',
+    bullets: [
+      'Per-bank cap covers both principal and accrued interest together across FD + savings balances in that bank.',
+      'NBFC deposits (such as Bajaj Finance and Shriram Finance) carry CRISIL/ICRA credit ratings instead of DICGC insurance.',
+    ],
   },
   {
     id: 'loans-emi',
-    topic: 'Loans & EMI Comparison',
+    topic: 'Loans, EMI Formula, Prepayment & Total Cost',
     keywords: [
       'loan',
       'loans',
@@ -85,17 +127,53 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'personal loan',
       'processing fee',
       'borrowing cost',
+      'total cost',
+      'prepayment',
+      'prepay',
       'tenure',
       'interest',
-      'principal',
+      'formula',
       'mortgage',
     ],
     summary:
-      'CompareX (/loans) compares Home Loans, Vehicle/Car Loans, and Personal Loans across banks and NBFCs like Bajaj Finance, SBI, Bank of Baroda, HDFC Bank, ICICI Bank, Kotak Mahindra Bank, and Axis Bank. Monthly EMI uses P * r * (1+r)^n / ((1+r)^n - 1), and offers are ranked by lowest Total Borrowing Cost (Principal + Total Interest + Processing Fee) with eligibility flagged by each lender\'s minimum CIBIL score.',
+      'CompareX (/loans) computes EMI using P * r * (1+r)^n / ((1+r)^n - 1) and ranks Home, Vehicle, and Personal Loans across banks & NBFCs by lowest Total Borrowing Cost (Principal + Total Interest + Processing Fee).',
+    bullets: [
+      'Monthly EMI = P * r * (1+r)^n / ((1+r)^n - 1), where r = annualRate / (12 * 100) and n = tenure in months.',
+      'Offers are ranked by Total Borrowing Cost so low headline rates with high processing fees cannot hide true cost.',
+      'Includes a Prepayment Simulator showing tenure reduction and interest saved from extra monthly or annual lump-sum payments.',
+    ],
+  },
+  {
+    id: 'gold-loans',
+    topic: 'Gold Loans, 75% RBI LTV & CIBIL Building',
+    keywords: [
+      'gold',
+      'gold loan',
+      'ltv',
+      'jewelry',
+      'jewellery',
+      'bullet',
+      'overdraft',
+      'muthoot',
+      'federal',
+      'canara',
+      '22k',
+      '24k',
+      'grams',
+      'low cibil',
+      'build cibil',
+    ],
+    summary:
+      'The Gold Loan section (/loans#gold-loan-section) compares EMI, Bullet, and Overdraft schemes across SBI, BoB, Canara, HDFC, ICICI, Axis, Federal Bank, and Muthoot Finance using the 75% RBI LTV cap on 22K/24K gold.',
+    bullets: [
+      'Rates start from 8.85% p.a. (SBI Gold Loan EMI), 9.10% (SBI Bullet), and 9.25% (Canara Overdraft), with LTV capped at 75% of 22K/24K pledged gold value.',
+      'Includes required gold-grams calculator, shortfall warning above 75% LTV, and scheme-type cost breakdown modal.',
+      'Secured gold loans help borrowers with CIBIL below 720 qualify more easily and build CIBIL history via regular EMIs.',
+    ],
   },
   {
     id: 'cibil-score',
-    topic: 'CIBIL Score Gate',
+    topic: 'CIBIL Score Gate & Eligibility Tiers',
     keywords: [
       'cibil',
       'credit score',
@@ -108,11 +186,15 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'update cibil',
     ],
     summary:
-      'Logged-in users enter their CIBIL score (300–900) once to unlock Loans & EMI (/loans) and Credit Cards (/cards). It is saved per user ID in browser storage and can be edited anytime via the "Update CIBIL" button. Scores 750+ are marked Excellent, 650–749 Good, 550–649 Fair, and below 550 Needs work; offers requiring a higher score are flagged clearly.',
+      'Users save their CIBIL score (300-900) once per user ID to unlock /loans and /cards; tiers are 750+ Excellent, 650-749 Good, 550-649 Fair, and <550 Needs work.',
+    bullets: [
+      'Each loan and credit card compares your score against its minimum threshold and flags eligible vs ineligible offers clearly.',
+      'Editable anytime via the "Update CIBIL" button without leaving the comparison page.',
+    ],
   },
   {
     id: 'credit-cards',
-    topic: 'Credit Card Benefit Matcher',
+    topic: 'Credit Card Benefit Matcher & Two-Card Combo',
     keywords: [
       'credit card',
       'credit cards',
@@ -136,11 +218,15 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'atlas',
     ],
     summary:
-      'The Credit Card Benefit Matcher (/cards) evaluates cards such as HDFC Millennia, Bajaj Finserv RBL SuperCard, SBI Cashback Card, IndianOil Axis Card, and Axis Atlas across monthly Food, Fuel, Shopping, Travel, and Other spends. It calculates estimated annual rewards, subtracts the annual fee to rank by Net Annual Benefit, displays fee break-even monthly spend, suggests an optimal Two-Card Combo, and checks minimum CIBIL eligibility.',
+      'The Credit Card matcher (/cards) evaluates Food, Fuel, Shopping, Travel, and Other monthly spends to rank cards by Net Annual Benefit (Annual Rewards minus Annual Fee) plus an optimal Two-Card Combo.',
+    bullets: [
+      'Compares HDFC Millennia, SBI Cashback Card, Bajaj Finserv RBL SuperCard, IndianOil Axis Card, and Axis Atlas.',
+      'Calculates exact fee break-even monthly spend and checks minimum CIBIL eligibility for each card.',
+    ],
   },
   {
     id: 'auth-otp',
-    topic: 'Login, OTP & Account Security',
+    topic: 'Account Login, OTP & Saved Comparisons',
     keywords: [
       'login',
       'register',
@@ -154,7 +240,10 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'logout',
     ],
     summary:
-      'CompareX uses HttpOnly JWT cookie authentication. New accounts verify a 6-digit OTP sent to their chosen Email (Gmail) or Mobile (+91 E.164 SMS) during registration (/register), and password resets (/forgot-password) and account verification (/verify-account) also deliver OTPs via Email or SMS. On /login, checking "Keep me logged in for 30 days" issues a persistent 30-day session cookie.',
+      'CompareX uses HttpOnly JWT cookies with 6-digit Email or +91 SMS OTP verification (/register, /forgot-password, /verify-account) and persistent 30-day sessions.',
+    bullets: [
+      'Save & Share creates immutable shareable links (/shared/:token) for FD, Loan, and Credit Card comparisons.',
+    ],
   },
   {
     id: 'announcements-profile',
@@ -169,7 +258,10 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'dismiss',
     ],
     summary:
-      'Active announcements appear as a dismissible top banner (remembered per announcement ID) and inside the Navbar notification bell (which tracks unread items per user ID). You can choose an anime avatar after signup or from the Navbar dropdown.',
+      'Active announcements display as dismissible banners and in the Navbar bell (tracking unread state per user ID), alongside customizable user avatars.',
+    bullets: [
+      'Announcements show active INFO, NEW, WARNING, and SUCCESS alerts with date-window filtering.',
+    ],
   },
   {
     id: 'rbi-guidelines',
@@ -188,14 +280,16 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'foreclosure',
       'prepayment',
       'penal charge',
-      'loan',
-      'home loan',
       'pdf',
       'handbook',
       'download',
     ],
     summary:
-      'Under RBI loan guidelines, every bank and NBFC must provide a standardized Key Fact Statement (KFS) showing the all-in Annual Percentage Rate (APR), processing fee, and charges before loan sanction. Floating-rate individual loans carry zero foreclosure or part-prepayment penalties, late-payment penal charges cannot be compounded, and digital loans provide a cooling-off exit window. See the RBI Loan PDF (/docs/rbi-loan-kfs-guidelines.pdf) on the Home page.',
+      'RBI mandates a Key Fact Statement (KFS) with all-in APR before loan sanction, zero foreclosure penalty on floating individual loans, non-compounding penal charges, and a digital-loan cooling-off window.',
+    bullets: [
+      'KFS discloses processing fees, net disbursed amount, and total cost cleanly before signing.',
+      'Downloadable RBI Loan PDF (/docs/rbi-loan-kfs-guidelines.pdf) is linked on the Home dashboard.',
+    ],
   },
   {
     id: 'rbi-card-rules',
@@ -218,7 +312,11 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'pdf',
     ],
     summary:
-      'Under RBI Credit Card Master Directions, issuers cannot activate cards or raise credit limits without explicit consent (unsolicited billing must be reversed twice over) and must close a card within 7 working days once dues are cleared or pay Rs 500/day delay compensation. Paying only the 5% minimum due forfeits the interest-free grace period and triggers 36%–42% p.a. finance charges on remaining balances. See /docs/rbi-credit-card-rules.pdf on the Home page.',
+      'RBI prohibits unconsented card activation or limit hikes, mandates closure within 7 working days (Rs 500/day penalty if delayed), and warns that paying only 5% minimum due forfeits the interest-free period.',
+    bullets: [
+      'Unsolicited activation or billing must be reversed twice over by the issuer.',
+      'Downloadable RBI Card Rules PDF (/docs/rbi-credit-card-rules.pdf) is available on /dashboard.',
+    ],
   },
   {
     id: 'rbi-ombudsman',
@@ -240,47 +338,10 @@ export const COMPAREX_KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'handbook',
     ],
     summary:
-      'RBI entitles every individual to one free full credit report per calendar year from each bureau (CIBIL, Experian, Equifax, CRIF) and requires bureaus to fix disputed errors within 30 days (or pay Rs 100/day). If a bank, NBFC, or card issuer fails to resolve a complaint within 30 days, file free escalation at cms.rbi.org.in. Full handbook available at /docs/rbi-consumer-guidelines-handbook.pdf.',
-  },
-  {
-    id: 'gold-loans',
-    topic: 'Gold Loans, 75% LTV & CIBIL Building',
-    keywords: [
-      'gold',
-      'gold loan',
-      'ltv',
-      'jewelry',
-      'jewellery',
-      'bullet',
-      'overdraft',
-      'muthoot',
-      '22k',
-      '24k',
-      'low cibil',
-      'build cibil',
+      'RBI provides one free full credit report annually per bureau (CIBIL, Experian, Equifax, CRIF), requires 30-day dispute resolution (Rs 100/day penalty), and offers free Ombudsman escalation at cms.rbi.org.in.',
+    bullets: [
+      'Full RBI Consumer Handbook PDF is available at /docs/rbi-consumer-guidelines-handbook.pdf.',
     ],
-    summary:
-      'The Gold Loan section on /loans compares EMI, Bullet Repayment, and Overdraft Gold Loans across SBI, Bank of Baroda, Canara Bank, HDFC Bank, ICICI Bank, Axis Bank, Federal Bank, and Muthoot Finance using the RBI 75% Loan-to-Value (LTV) cap on 22K/24K gold. Because gold loans are secured by collateral, borrowers with low CIBIL scores often qualify and strengthen their CIBIL history through regular on-time monthly payments.',
-  },
-  {
-    id: 'savings-accounts',
-    topic: 'Savings Account Rates, Zero-Balance & Section 80TTA/80TTB',
-    keywords: [
-      'savings',
-      'savings account',
-      'savings rate',
-      'zero balance',
-      'zero-balance',
-      'bsbda',
-      'auto-sweep',
-      '80tta',
-      '80ttb',
-      'tax',
-      'post-tax',
-      'liquid',
-    ],
-    summary:
-      'On /fd-compare, CompareX compares liquid bank savings accounts alongside Fixed Deposits. Sample base rates span 2.70%-2.75% p.a. at large public banks like SBI and Bank of Baroda, 3.00%-3.50% at HDFC, ICICI, Kotak, YES, IndusInd, and IDFC FIRST, and 4.25% p.a. at RBL Bank (higher balance slabs can reach 7.00%-7.50% p.a., with +0.25% senior bonus at select private banks). Users can filter zero-balance options (Kotak 811, IDFC FIRST BSBDA, SBI, BoB, PNB) and view post-tax estimates factoring Section 80TTA (₹10,000/yr exemption for regular taxpayers) and Section 80TTB (₹50,000/yr exemption for senior citizens).',
   },
 ];
 
@@ -328,6 +389,7 @@ const BANKING_AND_PROJECT_TERMS = [
   'icra',
   'savings',
   'savings account',
+  'savings bank',
   'zero balance',
   'zero-balance',
   'bsbda',
@@ -336,6 +398,8 @@ const BANKING_AND_PROJECT_TERMS = [
   '80ttb',
   'tax',
   'post-tax',
+  'inflation',
+  'ladder',
   'interest',
   'rate',
   'rates',
@@ -354,7 +418,6 @@ const BANKING_AND_PROJECT_TERMS = [
   'gold loan',
   'gold',
   'ltv',
-  'savings account',
   'mortgage',
   'borrow',
   'borrowing',
@@ -363,6 +426,7 @@ const BANKING_AND_PROJECT_TERMS = [
   'processing fee',
   'foreclosure',
   'prepayment',
+  'prepay',
   'kfs',
   'key fact statement',
   'penal charge',
@@ -415,6 +479,8 @@ const BANKING_AND_PROJECT_TERMS = [
   'bob',
   'pnb',
   'indusind',
+  'idfc',
+  'rbl',
   'rupee',
   'rupees',
   'inr',
@@ -478,7 +544,7 @@ export function isCompareXBankingQuestion(
 
 export function searchKnowledgeBase(
   question: string,
-  limit = 3,
+  limit = 2,
 ): KnowledgeEntry[] {
   const normalized = question.toLowerCase().trim();
   if (!normalized) {
@@ -491,7 +557,7 @@ export function searchKnowledgeBase(
     let score = 0;
     for (const kw of entry.keywords) {
       if (containsTerm(normalized, kw)) {
-        score += kw.includes(' ') ? 4 : 3;
+        score += kw.includes(' ') || kw.includes('-') ? 5 : 3;
       } else if (words.some((word) => word === kw || kw.startsWith(word))) {
         score += 1;
       }
