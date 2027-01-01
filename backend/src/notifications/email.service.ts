@@ -109,6 +109,21 @@ export function normalizeMailFrom(
   return trimmed;
 }
 
+export function parseSenderIdentity(
+  rawFrom: string | undefined,
+  fallbackUser: string,
+): { name: string; email: string } {
+  const normalized = normalizeMailFrom(rawFrom, fallbackUser).trim();
+  const angleMatch = normalized.match(/^(.*)<([^>]+)>$/);
+  if (angleMatch) {
+    return {
+      name: angleMatch[1].replace(/^["']|["']$/g, '').trim() || 'CompareX',
+      email: angleMatch[2].trim(),
+    };
+  }
+  return { name: 'CompareX', email: normalized };
+}
+
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
@@ -116,17 +131,40 @@ export class EmailService {
   constructor(private readonly configService: ConfigService) {}
 
   async sendOtpEmail(payload: SendOtpEmailPayload): Promise<void> {
+    const subject = payload.actionUrl
+      ? `CompareX: Your ${payload.purposeLabel} link & verification code`
+      : `CompareX: Your ${payload.purposeLabel} verification code`;
+    const actionLine =
+      payload.actionUrl && /^https?:\/\//i.test(payload.actionUrl)
+        ? `\nReset link: ${payload.actionUrl}\n`
+        : '';
+    const text = `CompareX\n\nYour ${payload.purposeLabel} OTP is: ${payload.code}${actionLine}\nThis code expires in ${payload.expiresInMinutes} minutes.\n\nIgnore this if it wasn't you.`;
+    const html = buildOtpEmailHtml(payload);
+
+    const smtpUser = this.configService.get<string>('SMTP_USER')?.trim() || '';
+    const rawMailFrom = this.configService.get<string>('MAIL_FROM');
+    const brevoApiKey = this.configService.get<string>('BREVO_API_KEY')?.trim();
+
+    if (brevoApiKey) {
+      await this.sendViaBrevo(
+        brevoApiKey,
+        parseSenderIdentity(rawMailFrom, smtpUser),
+        payload.to,
+        subject,
+        text,
+        html,
+      );
+      return;
+    }
+
     const host = this.configService.get<string>('SMTP_HOST')?.trim();
     const port = Number(this.configService.get<string>('SMTP_PORT', '587'));
-    const user = this.configService.get<string>('SMTP_USER')?.trim();
     const pass = this.configService.get<string>('SMTP_PASS')?.trim();
-    const from = user
-      ? normalizeMailFrom(this.configService.get<string>('MAIL_FROM'), user)
-      : '';
+    const from = smtpUser ? normalizeMailFrom(rawMailFrom, smtpUser) : '';
 
-    if (!host || !user || !pass || !from || !Number.isFinite(port)) {
+    if (!host || !smtpUser || !pass || !from || !Number.isFinite(port)) {
       throw new ServiceUnavailableException(
-        'Email delivery is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and MAIL_FROM.',
+        'Email delivery is not configured. Set BREVO_API_KEY with MAIL_FROM, or configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and MAIL_FROM.',
       );
     }
 
@@ -134,31 +172,82 @@ export class EmailService {
       host,
       port,
       secure: port === 465,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
       auth: {
-        user,
+        user: smtpUser,
         pass,
       },
     });
 
     try {
-      const subject = payload.actionUrl
-        ? `CompareX: Your ${payload.purposeLabel} link & verification code`
-        : `CompareX: Your ${payload.purposeLabel} verification code`;
-      const actionLine =
-        payload.actionUrl && /^https?:\/\//i.test(payload.actionUrl)
-          ? `\nReset link: ${payload.actionUrl}\n`
-          : '';
       await transporter.sendMail({
         from,
         to: payload.to,
         subject,
-        text: `CompareX\n\nYour ${payload.purposeLabel} OTP is: ${payload.code}${actionLine}\nThis code expires in ${payload.expiresInMinutes} minutes.\n\nIgnore this if it wasn't you.`,
-        html: buildOtpEmailHtml(payload),
+        text,
+        html,
       });
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown SMTP error';
       this.logger.error(`Failed to dispatch email via SMTP: ${errorMessage}`);
+      throw new ServiceUnavailableException(
+        'Unable to send verification email right now. Please try again later.',
+      );
+    }
+  }
+
+  private async sendViaBrevo(
+    apiKey: string,
+    sender: { name: string; email: string },
+    to: string,
+    subject: string,
+    textContent: string,
+    htmlContent: string,
+  ): Promise<void> {
+    if (!sender.email || !sender.email.includes('@')) {
+      throw new ServiceUnavailableException(
+        'Email sender is not configured. Set MAIL_FROM to a verified sender address.',
+      );
+    }
+
+    try {
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': apiKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          sender,
+          to: [{ email: to }],
+          subject,
+          textContent,
+          htmlContent,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+
+      if (!response.ok) {
+        this.logger.error(
+          `Failed to dispatch email via Brevo API (status ${response.status}).`,
+        );
+        throw new ServiceUnavailableException(
+          'Unable to send verification email right now. Please try again later.',
+        );
+      }
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) {
+        throw error;
+      }
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown Brevo API error';
+      this.logger.error(
+        `Failed to dispatch email via Brevo API: ${errorMessage}`,
+      );
       throw new ServiceUnavailableException(
         'Unable to send verification email right now. Please try again later.',
       );
