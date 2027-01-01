@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { compareLoans, LoanOfferItem, LoanType } from '../api/loans';
 import { AiFaqSection, FaqItem } from '../components/AiFaqSection';
 import { CibilScoreGate } from '../components/CibilScoreGate';
@@ -15,7 +16,10 @@ import {
 } from '../components/illustrations/FlowStateIllustrations';
 import { BankBadge } from '../components/loans/BankBadge';
 import { GoldLoanCibilModal } from '../components/loans/GoldLoanCibilModal';
-import { GoldLoanSection } from '../components/loans/GoldLoanSection';
+import {
+  GoldLoanSection,
+  GoldLoanSnapshot,
+} from '../components/loans/GoldLoanSection';
 import { LoanBreakdownModal } from '../components/loans/LoanBreakdownModal';
 import { LoanPrepaymentCard } from '../components/loans/LoanPrepaymentCard';
 import { Navbar } from '../components/Navbar';
@@ -66,6 +70,7 @@ const LOAN_CATEGORIES: readonly LoanCategoryConfig[] = [
 ] as const;
 
 function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
+  const location = useLocation();
   const [loanType, setLoanType] = useState<LoanType>('HOME');
   const [amountInput, setAmountInput] = useState('3000000');
   const [tenureYears, setTenureYears] = useState(15);
@@ -77,8 +82,21 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
     null,
   );
   const [goldCibilModalOpen, setGoldCibilModalOpen] = useState(false);
+  const [goldSnapshot, setGoldSnapshot] = useState<GoldLoanSnapshot | null>(
+    null,
+  );
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (location.hash !== '#gold-loan-section') return;
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById('gold-loan-section')
+        ?.scrollIntoView({ behavior: 'smooth' });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [location.hash]);
 
   useEffect(() => {
     if (cibilScore >= 720) return;
@@ -222,10 +240,10 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#155eef]">
             Loans &amp; EMI
           </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900 sm:text-[2.15rem]">
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900 sm:text-[2.15rem] dark:text-white">
             Compare total borrowing cost
           </h1>
-          <p className="mt-1.5 text-sm text-slate-500 sm:text-base">
+          <p className="mt-1.5 text-sm text-slate-500 sm:text-base dark:text-slate-400">
             See how interest rates and processing fees affect your EMI and
             lifetime borrowing cost.
           </p>
@@ -235,14 +253,14 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
           <button
             type="button"
             onClick={scrollToGoldLoans}
-            className="rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-[#155eef] transition hover:bg-blue-100"
+            className="rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-[#155eef] transition hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-900/50"
           >
             Gold Loan Rates &amp; 75% LTV ↓
           </button>
           <button
             type="button"
             onClick={() => setGoldCibilModalOpen(true)}
-            className="rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+            className="rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
           >
             Build CIBIL via Gold Loan
           </button>
@@ -250,12 +268,12 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
       </div>
 
       {cibilScore < 720 && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-blue-50/40 px-5 py-3.5 shadow-sm">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-blue-50/40 px-5 py-3.5 shadow-sm dark:border-emerald-500/30 dark:from-emerald-950/50 dark:via-slate-900 dark:to-blue-950/40">
           <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
               CIBIL Builder Tip · Score {cibilScore}
             </p>
-            <p className="mt-0.5 text-sm text-slate-700">
+            <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-300">
               Many borrowers with lower CIBIL scores use a secured Gold Loan and
               pay EMIs regularly to build a stronger CIBIL record.
             </p>
@@ -665,7 +683,33 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
       <GoldLoanSection
         cibilScore={cibilScore}
         onOpenCibilModal={() => setGoldCibilModalOpen(true)}
+        onSnapshotChange={setGoldSnapshot}
       />
+
+      {goldSnapshot && goldSnapshot.offers.length > 0 && (
+        <div className="mt-6">
+          <SaveShareWidget
+            tool="LOANS"
+            defaultTitle={`Gold Loan (${goldSnapshot.purity}) · ${formatInr(goldSnapshot.principal)} (${goldSnapshot.tenureMonths}m)`}
+            inputSummary={{
+              Category: `Gold Loan (${goldSnapshot.purity})`,
+              GoldWeight: `${goldSnapshot.goldGrams}g`,
+              Principal: formatInr(goldSnapshot.principal),
+              Tenure: `${goldSnapshot.tenureMonths} months`,
+              SchemeFilter: goldSnapshot.schemeFilter,
+              CibilScore: cibilScore,
+            }}
+            resultSummary={goldSnapshot.offers.slice(0, 6).map((offer) => ({
+              Rank: `#${offer.rank}`,
+              Bank: offer.bankName,
+              Scheme: offer.schemeType,
+              Rate: `${offer.interestRate.toFixed(2)}%`,
+              Outflow: formatInr(offer.monthlyOutflow),
+              TotalCost: formatInr(offer.totalCost),
+            }))}
+          />
+        </div>
+      )}
 
       <AiFaqSection
         title="CompareX FAQ Assistant"
@@ -727,7 +771,7 @@ function LoanCompareContent({ cibilScore }: { cibilScore: number }) {
 
 export function LoanComparePage() {
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <Navbar />
       <CibilScoreGate toolName="Loans & EMI">
         {(cibilScore) => <LoanCompareContent cibilScore={cibilScore} />}

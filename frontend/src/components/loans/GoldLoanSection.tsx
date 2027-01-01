@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatInr } from '../../data/fdRates';
 import {
   CalculatedGoldLoanOffer,
@@ -15,9 +15,19 @@ import { BankLogo } from '../fd/BankLogo';
 import { Card } from '../ui/Card';
 import { GoldLoanBreakdownModal } from './GoldLoanBreakdownModal';
 
+export interface GoldLoanSnapshot {
+  goldGrams: number;
+  purity: GoldPurity;
+  principal: number;
+  tenureMonths: number;
+  schemeFilter: GoldLoanSchemeType | 'ALL';
+  offers: CalculatedGoldLoanOffer[];
+}
+
 interface GoldLoanSectionProps {
   cibilScore: number;
   onOpenCibilModal: () => void;
+  onSnapshotChange?: (snapshot: GoldLoanSnapshot) => void;
 }
 
 const SCHEME_FILTERS: readonly {
@@ -43,6 +53,7 @@ const SCHEME_BADGE_CLASS: Record<GoldLoanSchemeType, string> = {
 export function GoldLoanSection({
   cibilScore,
   onOpenCibilModal,
+  onSnapshotChange,
 }: GoldLoanSectionProps) {
   const [goldGramsInput, setGoldGramsInput] = useState('50');
   const [purity, setPurity] = useState<GoldPurity>('22K');
@@ -89,6 +100,25 @@ export function GoldLoanSection({
       }),
     [principal, tenureMonths, schemeFilter],
   );
+
+  useEffect(() => {
+    onSnapshotChange?.({
+      goldGrams,
+      purity,
+      principal,
+      tenureMonths,
+      schemeFilter,
+      offers,
+    });
+  }, [
+    goldGrams,
+    purity,
+    principal,
+    tenureMonths,
+    schemeFilter,
+    offers,
+    onSnapshotChange,
+  ]);
 
   return (
     <section
