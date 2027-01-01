@@ -1,15 +1,19 @@
 import { useMemo, useState } from 'react';
 import { formatInr } from '../../data/fdRates';
 import {
+  CalculatedGoldLoanOffer,
   calculateGoldLoanOffers,
   calculateMaxEligibleGoldLoan,
+  calculateRequiredGoldGrams,
   GOLD_RATE_PER_GRAM_INR,
   GoldLoanSchemeType,
   GoldPurity,
   RBI_MAX_GOLD_LTV_PERCENT,
+  summarizeGoldSchemesByType,
 } from '../../data/goldLoans';
 import { BankLogo } from '../fd/BankLogo';
 import { Card } from '../ui/Card';
+import { GoldLoanBreakdownModal } from './GoldLoanBreakdownModal';
 
 interface GoldLoanSectionProps {
   cibilScore: number;
@@ -47,6 +51,8 @@ export function GoldLoanSection({
   const [schemeFilter, setSchemeFilter] = useState<GoldLoanSchemeType | 'ALL'>(
     'ALL',
   );
+  const [selectedOffer, setSelectedOffer] =
+    useState<CalculatedGoldLoanOffer | null>(null);
 
   const goldGrams = Number(goldGramsInput.replace(/[^\d.]/g, '')) || 0;
   const goldEstimate = useMemo(
@@ -58,6 +64,21 @@ export function GoldLoanSection({
     const parsed = Number(loanAmountInput.replace(/\D/g, ''));
     return Number.isFinite(parsed) && parsed >= 5000 ? parsed : 0;
   }, [loanAmountInput]);
+
+  const requiredGrams = useMemo(
+    () => calculateRequiredGoldGrams(principal, purity),
+    [principal, purity],
+  );
+  const hasLtvShortfall = principal > 0 && principal > goldEstimate.maxLoan;
+  const extraGramsNeeded = Math.max(
+    0,
+    Math.round((requiredGrams - goldGrams) * 10) / 10,
+  );
+
+  const schemeSummaries = useMemo(
+    () => summarizeGoldSchemesByType(principal, tenureMonths),
+    [principal, tenureMonths],
+  );
 
   const offers = useMemo(
     () =>
@@ -252,98 +273,220 @@ export function GoldLoanSection({
           </div>
         </div>
 
-        {/* Comparison Table */}
-        <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
-          <table className="min-w-full divide-y divide-slate-200 text-left dark:divide-slate-800">
-            <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-800/80 dark:text-slate-400">
-              <tr>
-                <th className="py-3 pl-4 pr-3">Lender &amp; Scheme</th>
-                <th className="px-3 py-3">Type</th>
-                <th className="px-3 py-3">Rate p.a.</th>
-                <th className="px-3 py-3">Est. Outflow</th>
-                <th className="px-3 py-3">Total Interest + Fee</th>
-                <th className="px-3 py-3">CIBIL Advantage</th>
-                <th className="py-3 pl-3 pr-4 text-right">Official</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
-              {offers.map((offer) => (
-                <tr key={offer.id} className="transition hover:bg-slate-50/80 dark:hover:bg-slate-800/50">
-                  <td className="py-3 pl-4 pr-3">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`w-5 shrink-0 text-xs font-bold ${
-                          offer.rank === 1
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-slate-400 dark:text-slate-500'
-                        }`}
-                      >
-                        #{offer.rank}
-                      </span>
-                      <BankLogo
-                        src={offer.logoPath}
-                        name={offer.bankName}
-                        size="sm"
-                      />
-                      <div className="min-w-[140px]">
-                        <p className="font-semibold text-slate-900 dark:text-white">
-                          {offer.bankName}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {offer.schemeLabel}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
+        {/* RBI 75% LTV Shortfall Alert */}
+        {hasLtvShortfall && (
+          <div
+            role="status"
+            className="mt-4 flex flex-col justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 sm:flex-row sm:items-center dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-200"
+          >
+            <div>
+              <p className="font-bold">
+                Exceeds RBI {RBI_MAX_GOLD_LTV_PERCENT}% LTV limit for{' '}
+                {goldGrams}g {purity} gold
+              </p>
+              <p className="mt-0.5 text-amber-800 dark:text-amber-300">
+                {formatInr(principal)} requires at least{' '}
+                <span className="font-semibold">{requiredGrams.toFixed(1)}g</span>{' '}
+                (+{extraGramsNeeded.toFixed(1)}g more than entered), or cap your
+                loan at {formatInr(goldEstimate.maxLoan)}.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setGoldGramsInput(requiredGrams.toFixed(1))}
+                className="rounded-lg bg-amber-900 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-amber-800 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+              >
+                Use {requiredGrams.toFixed(1)}g Gold
+              </button>
+              {goldEstimate.maxLoan >= 5000 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLoanAmountInput(String(goldEstimate.maxLoan))
+                  }
+                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-amber-900 transition hover:bg-amber-100 dark:border-amber-500/40 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-slate-800"
+                >
+                  Cap at {formatInr(goldEstimate.maxLoan)}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
-                  <td className="whitespace-nowrap px-3 py-3">
+        {/* Scheme Type Quick Summary Strip */}
+        {schemeSummaries.length > 0 && (
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {schemeSummaries.map((summary) => {
+              const isSelected = schemeFilter === summary.schemeType;
+              return (
+                <button
+                  key={summary.schemeType}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    setSchemeFilter((prev) =>
+                      prev === summary.schemeType ? 'ALL' : summary.schemeType,
+                    )
+                  }
+                  className={`rounded-2xl border p-3.5 text-left transition ${
+                    isSelected
+                      ? 'border-[#155eef] bg-blue-50/70 ring-1 ring-[#155eef] dark:border-blue-400 dark:bg-blue-950/35'
+                      : 'border-slate-200/80 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      {summary.label}
+                    </span>
                     <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                        SCHEME_BADGE_CLASS[offer.schemeType]
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        summary.extraCostVsCheapest === 0
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                       }`}
                     >
-                      {offer.schemeType}
+                      {summary.extraCostVsCheapest === 0
+                        ? 'Cheapest'
+                        : `+${formatInr(summary.extraCostVsCheapest)}`}
                     </span>
-                  </td>
-
-                  <td className="whitespace-nowrap px-3 py-3 font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-                    {offer.interestRate.toFixed(2)}%
-                  </td>
-
-                  <td className="whitespace-nowrap px-3 py-3 font-semibold tabular-nums text-slate-900 dark:text-white">
-                    {formatInr(offer.monthlyOutflow)}
-                    <span className="text-xs font-normal text-slate-400 dark:text-slate-400">
-                      {offer.schemeType === 'BULLET' ? '/mo avg' : '/mo'}
+                  </div>
+                  <p className="mt-1 text-sm font-bold text-slate-900 dark:text-white">
+                    {summary.bestOffer.shortName} ·{' '}
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      {summary.bestOffer.interestRate.toFixed(2)}%
                     </span>
-                  </td>
+                  </p>
+                  <p className="mt-0.5 text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                    Outflow: {formatInr(summary.bestOffer.monthlyOutflow)}/mo ·
+                    Total {formatInr(summary.bestOffer.totalCost)}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-                  <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums text-slate-700 dark:text-slate-300">
-                    <span className="font-semibold text-slate-900 dark:text-white">
-                      {formatInr(offer.totalInterest)}
-                    </span>{' '}
-                    + {formatInr(offer.processingFee)} fee
-                  </td>
-
-                  <td className="px-3 py-3 text-xs text-slate-600 dark:text-slate-300">
-                    {offer.cibilNote}
-                  </td>
-
-                  <td className="whitespace-nowrap py-3 pl-3 pr-4 text-right text-xs">
-                    <a
-                      href={offer.officialUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-semibold text-[#155eef] hover:underline dark:text-blue-400"
-                    >
-                      Details ↗
-                    </a>
-                  </td>
+        {/* Comparison Table */}
+        <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
+          {offers.length === 0 ? (
+            <div className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              Enter a Gold Loan amount between ₹5,000 and ₹50,00,000 to view
+              eligible bank &amp; NBFC schemes.
+            </div>
+          ) : (
+            <table className="min-w-full divide-y divide-slate-200 text-left dark:divide-slate-800">
+              <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-800/80 dark:text-slate-400">
+                <tr>
+                  <th className="py-3 pl-4 pr-3">Lender &amp; Scheme</th>
+                  <th className="px-3 py-3">Type</th>
+                  <th className="px-3 py-3">Rate p.a.</th>
+                  <th className="px-3 py-3">Est. Outflow</th>
+                  <th className="px-3 py-3">Total Interest + Fee</th>
+                  <th className="px-3 py-3">CIBIL Advantage</th>
+                  <th className="py-3 pl-3 pr-4 text-right">Details</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+                {offers.map((offer) => (
+                  <tr
+                    key={offer.id}
+                    className="transition hover:bg-slate-50/80 dark:hover:bg-slate-800/50"
+                  >
+                    <td className="py-3 pl-4 pr-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`w-5 shrink-0 text-xs font-bold ${
+                            offer.rank === 1
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-slate-400 dark:text-slate-500'
+                          }`}
+                        >
+                          #{offer.rank}
+                        </span>
+                        <BankLogo
+                          src={offer.logoPath}
+                          name={offer.bankName}
+                          size="sm"
+                        />
+                        <div className="min-w-[140px]">
+                          <p className="font-semibold text-slate-900 dark:text-white">
+                            {offer.bankName}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {offer.schemeLabel}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          SCHEME_BADGE_CLASS[offer.schemeType]
+                        }`}
+                      >
+                        {offer.schemeType}
+                      </span>
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3 font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                      {offer.interestRate.toFixed(2)}%
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3 font-semibold tabular-nums text-slate-900 dark:text-white">
+                      {formatInr(offer.monthlyOutflow)}
+                      <span className="text-xs font-normal text-slate-400 dark:text-slate-400">
+                        {offer.schemeType === 'BULLET' ? '/mo avg' : '/mo'}
+                      </span>
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums text-slate-700 dark:text-slate-300">
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        {formatInr(offer.totalInterest)}
+                      </span>{' '}
+                      + {formatInr(offer.processingFee)} fee
+                    </td>
+
+                    <td className="px-3 py-3 text-xs text-slate-600 dark:text-slate-300">
+                      {offer.cibilNote}
+                    </td>
+
+                    <td className="whitespace-nowrap py-3 pl-3 pr-4 text-right text-xs">
+                      <div className="inline-flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOffer(offer)}
+                          className="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                          Breakdown
+                        </button>
+                        <a
+                          href={offer.officialUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-[#155eef] hover:underline dark:text-blue-400"
+                        >
+                          Site ↗
+                        </a>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       </Card>
+
+      <GoldLoanBreakdownModal
+        offer={selectedOffer}
+        principal={principal}
+        tenureMonths={tenureMonths}
+        purity={purity}
+        pledgedGrams={goldGrams}
+        onClose={() => setSelectedOffer(null)}
+      />
     </section>
   );
 }
