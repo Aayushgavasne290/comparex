@@ -2,12 +2,18 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatInr } from '../../data/fdRates';
 import {
+  calculateMaxEligibleGoldLoan,
+  GOLD_RATE_PER_GRAM_INR,
+  GoldPurity,
+  RBI_MAX_GOLD_LTV_PERCENT,
+} from '../../data/goldLoans';
+import {
   calculateQuickFdMaturity,
   calculateQuickLoanEmi,
 } from '../../utils/financeCalculators';
 import { CountUpNumber } from '../ui/CountUpNumber';
 
-type CalcTab = 'FD' | 'EMI';
+type CalcTab = 'FD' | 'EMI' | 'GOLD';
 
 export function QuickCalculatorsSection() {
   const [tab, setTab] = useState<CalcTab>('FD');
@@ -22,6 +28,10 @@ export function QuickCalculatorsSection() {
   const [loanRate, setLoanRate] = useState(8.75);
   const [loanYears, setLoanYears] = useState(10);
 
+  // Quick Gold LTV state
+  const [goldGrams, setGoldGrams] = useState(40);
+  const [goldPurity, setGoldPurity] = useState<GoldPurity>('22K');
+
   const fdMaturity = useMemo(
     () => calculateQuickFdMaturity(fdPrincipal, fdRate, fdMonths, 4),
     [fdPrincipal, fdRate, fdMonths],
@@ -31,6 +41,11 @@ export function QuickCalculatorsSection() {
   const loanStats = useMemo(
     () => calculateQuickLoanEmi(loanPrincipal, loanRate, loanYears),
     [loanPrincipal, loanRate, loanYears],
+  );
+
+  const goldStats = useMemo(
+    () => calculateMaxEligibleGoldLoan(goldGrams, goldPurity),
+    [goldGrams, goldPurity],
   );
 
   const interestSharePct =
@@ -52,7 +67,7 @@ export function QuickCalculatorsSection() {
             id="quick-calc-heading"
             className="mt-1 text-xl font-bold tracking-tight text-slate-900 dark:text-white"
           >
-            Quick FD &amp; EMI Calculator
+            Quick FD, EMI &amp; Gold LTV Calculator
           </h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Run quick numbers right from home, then open full bank comparisons.
@@ -62,7 +77,7 @@ export function QuickCalculatorsSection() {
         <div
           role="tablist"
           aria-label="Calculator type"
-          className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800"
+          className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800"
         >
           <button
             type="button"
@@ -90,10 +105,23 @@ export function QuickCalculatorsSection() {
           >
             Quick EMI
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'GOLD'}
+            onClick={() => setTab('GOLD')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+              tab === 'GOLD'
+                ? 'bg-white text-[#155eef] shadow-sm dark:bg-slate-900'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+            }`}
+          >
+            Gold LTV
+          </button>
         </div>
       </div>
 
-      {tab === 'FD' ? (
+      {tab === 'FD' && (
         <div className="mt-6 grid gap-6 lg:grid-cols-[1.25fr_0.95fr]">
           <div className="space-y-4">
             <div>
@@ -197,7 +225,9 @@ export function QuickCalculatorsSection() {
             </div>
           </div>
         </div>
-      ) : (
+      )}
+
+      {tab === 'EMI' && (
         <div className="mt-6 grid gap-6 lg:grid-cols-[1.25fr_0.95fr]">
           <div className="space-y-4">
             <div>
@@ -318,6 +348,90 @@ export function QuickCalculatorsSection() {
                 className="rounded-xl bg-[#155eef] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0940d1]"
               >
                 Compare Loans &rarr;
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'GOLD' && (
+        <div className="mt-6 grid gap-6 lg:grid-cols-[1.25fr_0.95fr]">
+          <div className="space-y-4">
+            <div>
+              <div className="flex justify-between text-xs">
+                <label
+                  htmlFor="home-gold-grams"
+                  className="font-semibold text-slate-700 dark:text-slate-200"
+                >
+                  Gold Weight
+                </label>
+                <span className="font-bold tabular-nums text-[#155eef]">
+                  {goldGrams} grams ({goldPurity})
+                </span>
+              </div>
+              <input
+                id="home-gold-grams"
+                type="range"
+                min={5}
+                max={200}
+                step={5}
+                value={goldGrams}
+                onChange={(e) => setGoldGrams(Number(e.target.value))}
+                className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-[#155eef]"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div>
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Gold Purity ({RBI_MAX_GOLD_LTV_PERCENT}% RBI LTV)
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Reference rate: {formatInr(GOLD_RATE_PER_GRAM_INR[goldPurity])}/g
+                </p>
+              </div>
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">
+                {(['22K', '24K'] as const).map((karat) => (
+                  <button
+                    key={karat}
+                    type="button"
+                    aria-pressed={goldPurity === karat}
+                    onClick={() => setGoldPurity(karat)}
+                    className={`rounded-lg px-3.5 py-1 text-xs font-semibold transition ${
+                      goldPurity === karat
+                        ? 'bg-white text-[#155eef] shadow-sm dark:bg-slate-900'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                    }`}
+                  >
+                    {karat} Gold
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-2xl border border-amber-200/80 bg-amber-50/70 p-5 dark:border-amber-900 dark:bg-amber-950/35">
+            <div>
+              <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                Max Eligible Gold Loan ({RBI_MAX_GOLD_LTV_PERCENT}% RBI LTV)
+              </p>
+              <p className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
+                <CountUpNumber value={goldStats.maxLoan} formatter={formatInr} />
+              </p>
+              <p className="mt-1 text-xs font-medium text-amber-900 dark:text-amber-200">
+                Estimated gold value: {formatInr(goldStats.marketValue)}
+              </p>
+            </div>
+
+            <div className="mt-5 flex items-center justify-between border-t border-amber-200/70 pt-3.5 dark:border-amber-900">
+              <span className="text-[11px] text-slate-600 dark:text-slate-300">
+                Rates from 8.85% p.a. · Builds CIBIL
+              </span>
+              <Link
+                to="/loans#gold-loan-section"
+                className="rounded-xl bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-amber-800 dark:bg-amber-600 dark:hover:bg-amber-500"
+              >
+                Compare Gold Loans &rarr;
               </Link>
             </div>
           </div>
