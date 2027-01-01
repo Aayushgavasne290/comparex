@@ -4,7 +4,10 @@ import { HomeService } from '../home/home.service';
 import { LoanType } from '../loans/loan-product.entity';
 import { LoansService } from '../loans/loans.service';
 import { AiService } from './ai.service';
-import { searchKnowledgeBase } from './comparex-knowledge';
+import {
+  isCompareXBankingQuestion,
+  searchKnowledgeBase,
+} from './comparex-knowledge';
 
 describe('AiService & CompareX Knowledge Base', () => {
   const mockHomeService = {
@@ -222,6 +225,36 @@ describe('AiService & CompareX Knowledge Base', () => {
     const thanksResult = await service.ask({ question: 'thanks!' });
     expect(thanksResult.source).toBe('local-knowledge');
     expect(thanksResult.answer).toContain('welcome');
+  });
+
+  it('matches savings accounts, zero-balance BSBDA, and 80TTA/80TTB tax knowledge', async () => {
+    const matches = searchKnowledgeBase(
+      'Which zero balance savings account works with 80TTA deduction?',
+      2,
+    );
+    expect(matches[0].id).toBe('savings-accounts');
+    expect(
+      isCompareXBankingQuestion(
+        'What is the Section 80TTA deduction limit on savings interest?',
+      ),
+    ).toBe(true);
+    expect(
+      isCompareXBankingQuestion(
+        'Does Kotak 811 offer a zero balance BSBDA savings account?',
+      ),
+    ).toBe(true);
+
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(new Error('connect ECONNREFUSED')) as unknown as typeof fetch;
+
+    const savingsResult = await service.ask({
+      question: 'Explain bank savings account rates and 80TTA exemption',
+    });
+    expect(savingsResult.source).toBe('local-knowledge');
+    expect(savingsResult.answer).toContain('80TTA');
+    expect(savingsResult.answer).toContain('80TTB');
+    expect(savingsResult.answer).toContain('/fd-compare');
   });
 
   it('reports ollamaAvailable=false when /api/tags is unreachable', async () => {
