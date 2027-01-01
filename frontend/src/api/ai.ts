@@ -11,6 +11,8 @@ export interface AskAiResponse {
   source: 'ollama' | 'local-knowledge';
   model: string;
   matchedTopics: string[];
+  latencyMs?: number;
+  cached?: boolean;
 }
 
 export async function getAiStatus(): Promise<AiStatusResponse> {
