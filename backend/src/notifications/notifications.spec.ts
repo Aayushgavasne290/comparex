@@ -77,6 +77,9 @@ describe('Notifications (EmailService & FirebaseAuthService)', () => {
         host: 'smtp.gmail.com',
         port: 587,
         secure: false,
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 10000,
         auth: {
           user: 'comparex.app@gmail.com',
           pass: 'app-password-only',

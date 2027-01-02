@@ -1,8 +1,23 @@
 {
   "rewrites": [
     {
+      "source": "/__backend/:path*",
+      "destination": "https://comparex-hu2w.onrender.com/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/__backend/:path*",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "0"
+        }
+      ]
     }
   ]
 }
