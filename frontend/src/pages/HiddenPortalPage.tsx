@@ -46,11 +46,13 @@ import {
 } from '../components/private/AdminSystemTables';
 import { AdminUserDetailView } from '../components/private/AdminUserDetailView';
 import { AdminUsersPanel } from '../components/private/AdminUsersPanel';
+import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { CompareXLogo } from '../components/ui/CompareXLogo';
 import { useAuth } from '../context/AuthContext';
 import { User } from '../types/auth';
+import { extractApiErrorMessage } from '../utils/validation';
 import { NotFoundPage } from './NotFoundPage';
 
 export type AdminSection =
@@ -92,6 +94,8 @@ export function HiddenPortalPage() {
   const [activeSection, setActiveSection] = useState<AdminSection>('USERS');
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [consoleError, setConsoleError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [idleRemainingSec, setIdleRemainingSec] = useState(
     Math.floor(IDLE_TIMEOUT_MS / 1000),
   );
@@ -121,6 +125,8 @@ export function HiddenPortalPage() {
   }, []);
 
   const loadConsoleData = useCallback(async () => {
+    setRefreshing(true);
+    setConsoleError(null);
     try {
       const [ov, an, bk, fd, ln, cd, lg, cp, ot, la, ss, ann] =
         await Promise.all([
@@ -149,8 +155,15 @@ export function HiddenPortalPage() {
       setLoginAttempts(la);
       setSiteSettings(ss);
       setAnnouncements(ann);
-    } catch {
-      // Session expiry will be handled cleanly by sign-out / re-auth.
+    } catch (err) {
+      setConsoleError(
+        extractApiErrorMessage(
+          err,
+          'Could not load admin dashboard data. Try refreshing or signing in again.',
+        ),
+      );
+    } finally {
+      setRefreshing(false);
     }
   }, []);
 
@@ -337,6 +350,15 @@ export function HiddenPortalPage() {
             <Button
               type="button"
               variant="secondary"
+              disabled={refreshing}
+              onClick={() => void loadConsoleData()}
+              className="rounded-xl px-3.5 py-1.5 text-xs"
+            >
+              {refreshing ? 'Refreshing...' : 'Refresh'}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
               onClick={handleLogout}
               className="rounded-xl px-3.5 py-1.5 text-xs"
             >
@@ -395,6 +417,9 @@ export function HiddenPortalPage() {
         </aside>
 
         <main className="min-w-0 flex-1 space-y-6">
+          {consoleError && (
+            <Alert variant="error">{consoleError}</Alert>
+          )}
           {overview && (
             <section
               aria-label="Overview statistics"
